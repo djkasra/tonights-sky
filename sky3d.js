@@ -1,0 +1,140 @@
+/* The 3D view: the solar system, and the sky dome above the house.
+   Loads its drawing library the first time it is opened, then keeps it for offline use. */
+window.Sky3D=(()=>{
+const A=Astronomy,R=Math.PI/180,DAY=864e5,$=i=>document.getElementById('k-'+i),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const B=[['Moon','#cfcac0',.32,1737,8,-1],['Mercury','#a89a8c',.45,2440,5,-4],['Venus','#f0dcae',.72,6052,7,-3],['Mars','#d9764a',.55,3396,15,-6],['Jupiter','#dcb990',2,71492,12,-6],['Saturn','#e6cf98',1.6,60268,12,-6],['Uranus','#a4dfe2',1.1,25559,20,-12],['Neptune','#5f86e8',1.1,24764,20,-12]].map(([n,c,r,km,min,sun])=>({n,c,r,km,min,sun}));
+const by=Object.fromEntries(B.map(b=>[b.n,b]));
+const STARS=[['Sirius',6.752,-16.72],['Betelgeuse',5.919,7.41],['Rigel',5.242,-8.2],['Aldebaran',4.599,16.51],['Capella',5.278,46],['Procyon',7.655,5.22],['Pollux',7.755,28.03],['Castor',7.577,31.89],['Regulus',10.139,11.97],['Spica',13.42,-11.16],['Arcturus',14.261,19.18],['Vega',18.616,38.78],['Deneb',20.69,45.28],['Altair',19.846,8.87],['Antares',16.49,-26.43],['Fomalhaut',22.961,-29.62],['Polaris',2.53,89.26],['Canopus',6.399,-52.7]];
+const tf=d=>d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),md=d=>d.toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'});
+const DIR=['north','northeast','east','southeast','south','southwest','west','northwest'],dir=a=>DIR[Math.round(a/45)%8];
+let obs,night,t=new Date,info={},mode='space',sel='Saturn',pick2=null,list=[],trees=0,onTele,kit3,gen=0;
+const hor=(b,d)=>{const e=A.Equator(b,d,obs,true,true);return A.Horizon(d,obs,e.ra,e.dec,'normal')};
+document.body.insertAdjacentHTML('beforeend',`<dialog id="k-dlg" aria-label="3D view"><section id="k-stage"><div id="k-head"><button type="button" id="k-back">‹ Back</button><div><button type="button" id="k-mSpace" aria-pressed="true">Solar system</button><button type="button" id="k-mSky" aria-pressed="false">My sky</button></div></div><p id="k-msg" role="status"></p><div id="k-labels"></div><div id="k-zoom"><button type="button" id="k-zin" aria-label="Zoom in">+</button><button type="button" id="k-zout" aria-label="Zoom out">−</button></div></section>
+<section id="k-foot"><p id="k-cap"></p><div id="k-info"><div><b id="k-name"></b><span id="k-pos"></span></div><button type="button" id="k-tele">In my telescope</button></div>
+<div id="k-slide"><div><span id="k-t0"></span><b id="k-tn"></b><span id="k-t1"></span></div><input type="range" id="k-hour" min="0" max="1000" aria-label="Time of night"></div><button type="button" id="k-play" aria-pressed="false">Play orbits</button></section></dialog>`);
+const dlg=$('dlg'),stage=$('stage');
+/* the drawing library, checked against known fingerprints */
+const lib=(src,integrity)=>new Promise((ok,no)=>{const s=document.createElement('script');Object.assign(s,{src,integrity,crossOrigin:'anonymous',onload:ok,onerror:()=>{s.remove();no()}});document.head.append(s)});
+let libs;const load=()=>libs??=(async()=>{const u='https://cdn.jsdelivr.net/npm/three@0.128.0/';if(!window.THREE)await lib(u+'build/three.min.js','sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu');if(!THREE.OrbitControls)await lib(u+'examples/js/controls/OrbitControls.js','sha384-wagZhIFgY4hD+7awjQjR4e2E294y6J2HSnd8eTNc15ZubTeQeVRZwhQJ+W6hnBsf')})().catch(e=>{libs=null;throw e});
+function make(){
+const gl=new THREE.WebGLRenderer({antialias:true});gl.setPixelRatio(Math.min(2,devicePixelRatio));stage.prepend(gl.domElement);
+/* surface colours, shared by the 3D model and the eyepiece */
+const hs=(x,y,z)=>{const s=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return s-Math.floor(s)};
+const vn=(x,y,z)=>{const a=Math.floor(x),b=Math.floor(y),c=Math.floor(z),f=q=>q*q*(3-2*q),u=f(x-a),v=f(y-b),w=f(z-c),m=(p,q,k)=>p+(q-p)*k,g=k=>m(m(hs(a,b,k),hs(a+1,b,k),u),m(hs(a,b+1,k),hs(a+1,b+1,k),u),v);return m(g(c),g(c+1),w)};
+const fb=(x,y,z)=>vn(x,y,z)*.55+vn(x*2.1,y*2.1,z*2.1)*.3+vn(x*4.3,y*4.3,z*4.3)*.15;
+const mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*Math.max(0,Math.min(1,k))),sm=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
+const MARE=[[-57,18,24],[-16,33,17],[17,28,11],[31,8,13],[51,-8,11],[34,-15,8],[59,17,7],[-39,-24,9],[-17,-21,11],[-23,-10,9]],JB=[[90,'9a8a7a'],[50,'b9a48c'],[32,'d9c6a6'],[24,'c39a72'],[19,'9c5f3e'],[9,'a8683f'],[6,'efe2c4'],[-6,'f0e4c8'],[-9,'a3613c'],[-19,'955637'],[-23,'e2d0b0'],[-34,'cdb491'],[-50,'a8927a'],[-90,'87796c']],SB=[[90,'9f9468'],[60,'c4ac74'],[35,'ddc48c'],[18,'c9a56c'],[8,'f0dcaa'],[-8,'f0dcaa'],[-18,'cda970'],[-40,'dcc38c'],[-90,'a7946a']];
+const hx=h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));[JB,SB].forEach(a=>a.forEach(q=>q[1]=hx(q[1])));
+const band=(T,l)=>{for(let i=0;i<T.length-1;i++)if(l>=T[i+1][0])return mix(T[i+1][1],T[i][1],(l-T[i+1][0])/(T[i][0]-T[i+1][0]));return T[T.length-1][1]};
+const away=(l,p,L,P)=>Math.acos(Math.min(1,Math.sin(p*R)*Math.sin(P*R)+Math.cos(p*R)*Math.cos(P*R)*Math.cos((l-L)*R)))/R;
+function tex(n,lon,lat){const c=Math.cos(lat*R),x=c*Math.cos(lon*R),y=c*Math.sin(lon*R),z=Math.sin(lat*R),f=fb(x*3+9,y*3+9,z*3+9);
+ if(n==='Moon'){let k=0;for(const m of MARE)k=Math.max(k,1-sm(m[2]*.75,m[2]*1.15,away(lon,lat,m[0],m[1])+f*8-4));let q=mix([214,209,199],[112,110,110],k*.9);const ty=away(lon,lat,-11,-43);q=mix(q,[245,242,234],(1-sm(1.5,5,ty))*.9+(1-sm(5,38,ty))*.22);const g=fb(x*14+9,y*14+9,z*14+9);return q.map(v=>v*(.78+g*.45))}
+ if(n==='Mercury')return mix([98,90,84],[186,172,156],fb(x*7+9,y*7+9,z*7+9)*1.5-.25);
+ if(n==='Venus')return mix([236,214,164],[255,246,222],vn(x*2+9,y*2+9,z*6+9+Math.abs(z)*2));
+ if(n==='Mars'){let q=mix([176,86,50],[230,146,92],f*1.5-.2);const d=Math.max(1-sm(6,16,away(lon,lat,70,6)),1-sm(8,20,away(lon,lat*1.7,20,-22)),1-sm(8,22,away(lon,lat*1.7,-155,-38)),(1-sm(10,24,away(lon,lat*1.4,-30,58)))*.7);q=mix(q,[82,58,50],d*(.55+f*.5));return mix(q,[250,246,240],Math.max(sm(76,82,lat+f*5),sm(80,85,-lat+f*5)))}
+ if(n==='Jupiter'){const w=(vn(x*5+9,y*5+9,z*16+9)-.5)*4+(vn(x*17+9,y*17+9,z*34+9)-.5)*3.4;let q=band(JB,lat+w);const fz=vn(x*22+4,y*22+4,z*48+4);q=q.map(v=>v*(.9+.2*fz));if(Math.abs(lat-7)<4)q=mix(q,[112,106,116],sm(.62,.8,vn(x*9+2,y*9+2,z*5+2))*.6);const u=((lon+40+540)%360-180)/11,v=(lat+22)/6,s=u*u+v*v;if(s<1.5)q=mix([200,92,58],s<1?[214,120,84]:[238,224,198],s<1?s:1);return q}
+ if(n==='Saturn')return band(SB,lat);
+ if(n==='Uranus')return mix([150,214,220],[190,236,236],Math.abs(z));
+ if(n==='Neptune')return mix([70,108,214],[118,156,240],vn(x*2+9,y*2+9,z*7+9));
+ if(n==='Pluto')return mix([120,92,74],[232,212,186],f*1.7-.3);
+ if(n==='Earth'){const g=fb(x*2.2+4,y*2.2+7,z*2.2+3);let q=g>.53?mix([92,122,66],[176,152,100],(g-.53)*7):mix([18,58,112],[36,96,150],g*1.6);q=mix(q,[244,248,250],sm(66,74,Math.abs(lat)+f*8));return mix(q,[250,250,250],sm(.55,.72,fb(x*4+31,y*4+31,z*7+31)))}
+ return[255,220,150]}
+
+const scene=new THREE.Scene,cam=new THREE.PerspectiveCamera(45,1,.1,2000),ctl=new THREE.OrbitControls(cam,gl.domElement);
+Object.assign(ctl,{enablePan:false,enableDamping:!still,enableZoom:false});
+gl.domElement.addEventListener('pointerdown',()=>ctl.enableZoom=true,true);stage.addEventListener('pointerleave',()=>ctl.enableZoom=false);
+const space=new THREE.Group,sky=new THREE.Group;scene.add(space,sky);
+{const p=[];for(let i=0;i<1600;i++){const u=hs(i,1,2)*2-1,a=hs(i,3,4)*6.283,s=Math.sqrt(1-u*u);p.push(700*s*Math.cos(a),700*u,700*s*Math.sin(a))}
+const g=new THREE.BufferGeometry;g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));space.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xb9b4ac,size:1.5,sizeAttenuation:false,transparent:true,opacity:.6})))}
+const ball=(n,r,w)=>{const c=document.createElement('canvas');c.width=w;c.height=w/2;const x=c.getContext('2d'),im=x.createImageData(w,w/2);for(let j=0;j<w/2;j++)for(let i=0;i<w;i++){const q=tex(n,i/w*360-180,90-(j+.5)/w*360),k=(j*w+i)*4;im.data[k]=q[0];im.data[k+1]=q[1];im.data[k+2]=q[2];im.data[k+3]=255}x.putImageData(im,0,0);
+ const m=new THREE.Mesh(new THREE.SphereGeometry(r,40,24),new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(c)}));m.userData.n=n;return m};
+space.add(new THREE.PointLight(0xffffff,1.25),new THREE.AmbientLight(0xffffff,.55));
+const glow=(col,s)=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,col);g.addColorStop(.25,col+'99');g.addColorStop(1,col+'00');x.fillStyle=g;x.fillRect(0,0,128,128);const p=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));p.scale.set(s,s,1);return p};
+space.add(new THREE.Mesh(new THREE.SphereGeometry(2.3,40,24),new THREE.MeshBasicMaterial({color:0xfff0c4})),glow('#ffcf7a',8));
+const ob=23.4393*R,ecl=v=>new THREE.Vector3(v.x,v.z*Math.cos(ob)-v.y*Math.sin(ob),-(v.y*Math.cos(ob)+v.z*Math.sin(ob)));
+const squeeze=v=>{const p=ecl(v),r=p.length();return p.multiplyScalar(10*Math.sqrt(r)/r)};
+const line=(pts,col,o,dash)=>{const g=new THREE.BufferGeometry().setFromPoints(pts),l=new THREE.Line(g,dash?new THREE.LineDashedMaterial({color:col,transparent:true,opacity:o,dashSize:.8,gapSize:.6}):new THREE.LineBasicMaterial({color:col,transparent:true,opacity:o}));if(dash)l.computeLineDistances();return l};
+const mesh={},sight={},dots={},lab={};
+const earth=ball('Earth',.78,256);space.add(earth);
+B.forEach(b=>{const m=mesh[b.n]=ball(b.n,b.r,256);space.add(m);
+ if(b.n==='Saturn'){const g=new THREE.RingGeometry(b.r*1.24,b.r*2.27,96,1),c=document.createElement('canvas');c.width=128;c.height=1;const x=c.getContext('2d');for(let i=0;i<128;i++){const q=ringC(1.24+i/127*1.03);x.fillStyle=q?`rgba(${q[0]},${q[1]},${q[2]},${q[3]})`:'rgba(0,0,0,0)';x.fillRect(i,0,1,1)}
+  const p=g.attributes.position,uv=g.attributes.uv;for(let i=0;i<p.count;i++)uv.setXY(i,(Math.hypot(p.getX(i),p.getY(i))/b.r-1.24)/1.03,.5);const ring=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),side:THREE.DoubleSide,transparent:true}));ring.rotation.x=Math.PI/2;m.add(ring)}
+ if(b.n!=='Moon'){const P=A.PlanetOrbitalPeriod(b.n),q=[];for(let i=0;i<=120;i++)q.push(squeeze(A.HelioVector(b.n,new Date(Date.now()+i/120*P*DAY))));space.add(line(q,b.c,.42))}
+ const s=sight[b.n]=line([new THREE.Vector3,new THREE.Vector3(1,0,0)],0xffffff,.8,b.n!=='Moon');s.frustumCulled=false;space.add(s);
+ const d=dots[b.n]=new THREE.Group;d.add(new THREE.Mesh(new THREE.SphereGeometry(b.n==='Moon'?1.3:.65+b.r*.22,24,16),new THREE.MeshBasicMaterial({color:b.c})),glow(b.c,5));sky.add(d);d.children[0].userData.n=b.n;
+ const e=lab[b.n]=document.createElement('button');e.type='button';e.textContent=b.n;e.onclick=()=>pick(b.n);$('labels').append(e)});
+{const q=[];for(let i=0;i<=120;i++)q.push(squeeze(A.HelioVector('Earth',new Date(Date.now()+i/120*365.26*DAY))));space.add(line(q,'#7fb2e8',.6))}
+function ringC(r){return r<1.24||r>2.27?0:r<1.53?[132,118,92,.45]:r<1.95?[236,216,168,.96]:r<2.03?0:[196,178,138,.85]}
+const tag=s=>{const e=document.createElement('span');e.textContent=s;$('labels').append(e);return e};
+const extra=[['Sun',new THREE.Vector3,'space'],['Earth (you)',earth.position,'space']].map(([n,p,m])=>({e:tag(n),p,m}));
+/* sky dome: 1 unit up, x east, z south */
+const D=30,az=(h,a,r=D)=>new THREE.Vector3(r*Math.cos(h*R)*Math.sin(a*R),r*Math.sin(h*R),-r*Math.cos(h*R)*Math.cos(a*R));
+{const g=new THREE.Mesh(new THREE.CircleGeometry(D,96),new THREE.MeshBasicMaterial({color:0x17201b,side:THREE.DoubleSide}));g.rotation.x=-Math.PI/2;g.position.y=-.05;sky.add(g);
+for(const h of[0,30,60]){const p=[];for(let a=0;a<=360;a+=4)p.push(az(h,a));sky.add(line(p,'#8d8a99',h?.28:.8))}
+for(let a=0;a<180;a+=45){const p=[];for(let h=0;h<=180;h+=4)p.push(az(h,a));sky.add(line(p,'#8d8a99',.2))}
+const L=(c)=>new THREE.MeshBasicMaterial({color:c}),wall=new THREE.Mesh(new THREE.BoxGeometry(3,1.8,2.4),L(0xd9d2c4)),roof=new THREE.Mesh(new THREE.ConeGeometry(2.5,1.5,4),L(0x8c3d32)),door=new THREE.Mesh(new THREE.BoxGeometry(.6,1.1,.05),L(0x4a2f28)),win=new THREE.Mesh(new THREE.BoxGeometry(.6,.6,.05),L(0xffe2a0));wall.position.y=.9;roof.position.y=2.5;roof.rotation.y=Math.PI/4;roof.scale.set(1,1,.85);door.position.set(-.6,.55,1.22);win.position.set(.7,1,1.22);sky.add(wall,roof,door,win);
+const tube=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,1.6,16),L(0xf3efe6));tube.position.set(3,1.2,1.4);tube.name='tube';sky.add(tube);for(let i=0;i<3;i++){const a=new THREE.Vector3(3+.6*Math.cos(i*2.1),0,1.4+.6*Math.sin(i*2.1));sky.add(line([new THREE.Vector3(3,1.1,1.4),a],'#b5b0a8',1))}
+['North','East','South','West'].forEach((n,i)=>extra.push({e:tag(n),p:az(0,i*90,D*1.07),m:'sky'}))}
+const stars=STARS.map(([n,ra,de])=>{const s=glow('#f3efe6',1.5);sky.add(s);const x={e:tag(n),p:s.position,m:'sky',s,ra,de};extra.push(x);return x});
+const track=line([new THREE.Vector3,new THREE.Vector3],0xff6250,.9);track.frustumCulled=false;sky.add(track);
+const aim=line([new THREE.Vector3,new THREE.Vector3],0xff6250,.9);aim.frustumCulled=false;sky.add(aim);
+const setPts=(l,p)=>{l.geometry.dispose();l.geometry=new THREE.BufferGeometry().setFromPoints(p);if(l.material.isLineDashedMaterial)l.computeLineDistances()};
+function place(){ /* positions at time t */
+ const E=A.HelioVector('Earth',t);earth.position.copy(squeeze(E));
+ const orient=(m,n)=>{const x=A.RotationAxis(n,t);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),ecl(x.north).normalize());m.rotateY(x.spin%360*R)};orient(earth,'Earth');
+ B.forEach(b=>{const m=mesh[b.n];if(b.n==='Moon')m.position.copy(ecl(A.GeoVector('Moon',t,true)).normalize().multiplyScalar(1.9).add(earth.position));else m.position.copy(squeeze(A.HelioVector(b.n,t)));orient(m,b.n);
+  const k=info[b.n]?.k||'no',s=sight[b.n],on=b.n===sel;setPts(s,[earth.position.clone(),m.position.clone()]);s.material.color.set(on?0xff6250:k==='good'?0x93e6d6:0xc9b3f2);s.material.opacity=on?1:.6;s.visible=on||k!=='no'})}
+function placeSky(){B.forEach(b=>{const h=hor(b.n,t);dots[b.n].position.copy(az(h.altitude,h.azimuth));dots[b.n].visible=h.altitude>0&&info[b.n].k!=='no';b.alt=dots[b.n].visible?h.altitude:-1;b.real=h.altitude;b.az=h.azimuth});
+ stars.forEach(s=>{const h=A.Horizon(t,obs,s.ra,s.de,'normal');s.s.position.copy(az(h.altitude,h.azimuth));s.s.visible=h.altitude>0;s.hide=h.altitude>0&&!s.dup});
+ placeDeep();const T2=pick2,ho=d=>!T2?hor(sel,d):T2.ds?A.Horizon(d,obs,T2.ds.ra,T2.ds.de,'normal'):T2.al==null?{altitude:-1,azimuth:0}:{altitude:T2.al,azimuth:T2.az};const p=[];for(let i=0;i<=48;i++){const h=ho(new Date(+night.a+(night.z-night.a)*i/48));if(h.altitude>0)p.push(az(h.altitude,h.azimuth))}setPts(track,p.length>1?p:[new THREE.Vector3,new THREE.Vector3]);
+ const o=new THREE.Vector3(3,1.2,1.4),nh=ho(t),q=az(nh.altitude,nh.azimuth),up=nh.altitude>0;aim.visible=up;setPts(aim,[o,q.clone()]);sky.getObjectByName('tube').quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),up?q.clone().sub(o).normalize():new THREE.Vector3(.6,.6,0).normalize())}
+const view=()=>{const n=stage.clientWidth<620;mode==='space'?(cam.position.copy(earth.position).setY(0).applyAxisAngle(new THREE.Vector3(0,1,0),.5).setLength(n?66:50).setY(n?72:44),ctl.target.set(0,0,0),ctl.minDistance=8,ctl.maxDistance=190):(cam.position.set(0,n?46:32,n?108:66),ctl.target.set(0,n?10:9,0),ctl.minDistance=20,ctl.maxDistance=150);ctl.maxPolarAngle=mode==='space'?Math.PI:Math.PI/2-.03;ctl.update()};
+function setMode(m){mode=m;space.visible=m==='space';sky.visible=m==='sky';$('mSpace').setAttribute('aria-pressed',m==='space');$('mSky').setAttribute('aria-pressed',m==='sky');
+ $('cap').textContent=m==='space'?'Drag to turn, pinch to zoom. Lines run from Earth to what you can see this night. Sizes and distances are squeezed to fit.':'Drag to turn, pinch to zoom. The red line runs from your house to the target. Tap a name to choose it.';view()}
+const V=new THREE.Vector3;
+function labels(){const w=stage.clientWidth,h=stage.clientHeight,done=[],top=$('head').offsetTop+$('head').offsetHeight+6;
+ const put=(e,p,on,dy)=>{V.copy(p).project(cam);if(!on||V.z>1||Math.abs(V.x)>1||Math.abs(V.y)>1){e.style.visibility='hidden';return}
+  let x=(V.x+1)/2*w+8,y=(1-V.y)/2*h+dy;const ew=e._w||(e._w=e.offsetWidth);x=Math.min(x,w-ew-4);let free=0;const y0=y,x0=x,hit=()=>done.some(d=>x<d[0]+d[2]+3&&x+ew+3>d[0]&&Math.abs(y-d[1])<27);for(const[l,o]of[[0,0],[1,0],[0,-28],[1,-28],[0,28],[1,28],[0,-56],[1,56],[1,-56],[0,56]]){x=l?Math.max(4,x0-ew-18):x0;y=y0+o;if(!hit()){free=1;break}}if(!free&&done.length&&e.className!=='sel'){e.style.visibility='hidden';return}
+  if(y<top&&e.tagName==='SPAN'){e.style.visibility='hidden';return}done.push([x,y,ew]);e.style.visibility='visible';e.style.transform=`translate(${x}px,${y}px)`};
+ const own=extra.find(x=>x.o&&pick2&&x.o.n===pick2.n);const o=[...B].sort((a,b)=>(b.n===sel)-(a.n===sel));B.forEach(b=>lab[b.n].className=b.n===sel&&!pick2?'sel':'');dlab.forEach(x=>x.e.className=x===own?'sel':'');if(own)put(own.e,own.p,mode==='sky'&&own.hide,-10);put(extra[1].e,extra[1].p,mode==='space',-10);o.forEach(b=>{put(lab[b.n],mode==='space'?mesh[b.n].position:dots[b.n].position,mode==='space'||b.alt>0,-12)});
+ [...dlab,...extra.filter(x=>!x.s),...stars].forEach(x=>x!==extra[1]&&x!==own&&put(x.e,x.p,x.m===mode&&(x.hide===undefined||x.hide),-10));}
+const ray=new THREE.Raycaster;let down;
+gl.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+gl.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;const r=gl.domElement.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),cam);
+ const h=ray.intersectObjects(mode==='space'?B.map(b=>mesh[b.n]):B.filter(b=>b.alt>0).map(b=>dots[b.n].children[0]))[0];if(h)pick(h.object.userData.n)});
+const size=()=>{const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;gl.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()};
+const treeG=new THREE.Group;sky.add(treeG);
+function trees3d(tr){treeG.children.slice().forEach(c=>{c.geometry.dispose();treeG.remove(c)});if(!tr)return;const v=[],ix=[],N=180;for(let i=0;i<=N;i++){const a=i/N*360,h=Math.max(2,tr-(i%2?0:3)-3*hs(i%N,2,5));for(const e of[0,h]){const p=az(e,a,D*.985);v.push(p.x,p.y,p.z)}if(i<N){const j=i*2;ix.push(j,j+1,j+2,j+1,j+3,j+2)}}
+ const g=new THREE.BufferGeometry;g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(ix);treeG.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x2f5a3c,transparent:true,opacity:.5,side:THREE.BackSide,depthWrite:false})))}
+const dlab=[...Array(9)].map(()=>{const s=glow('#93e6d6',2.6);sky.add(s);const e=document.createElement('button');e.type='button';$('labels').append(e);const x={e,p:s.position,m:'sky',s,hide:false};e.onclick=()=>x.o&&pick(x.o.n);e.style.color='#93e6d6';extra.push(x);return x});
+function placeDeep(){dlab.forEach(x=>{const h=x.o&&A.Horizon(t,obs,x.o.ra,x.o.de,'normal');x.hide=x.s.visible=!!h&&h.altitude>0;if(h)x.s.position.copy(az(h.altitude,h.azimuth))})}
+/* the best deep-sky targets of the night, with the chosen one always among them */
+function deep(){const q=list.filter(p=>p.o.k!=='sol'&&p.o.k!=='ev'&&p.q>.55).map(p=>p.o),c=pick2?.ds,L=(c?[c,...q.filter(o=>o!==c)]:q);dlab.forEach((x,i)=>{x.o=L[i];x.e._w=0;if(L[i])x.e.textContent=L[i].n.replace(/ \(.*/,'')});stars.forEach(s=>s.dup=dlab.some(x=>x.o?.n===s.e.textContent))}
+const zoom=k=>{cam.position.sub(ctl.target).multiplyScalar(k);const l=Math.min(ctl.maxDistance,Math.max(ctl.minDistance,cam.position.length()));cam.position.setLength(l).add(ctl.target);ctl.update()};
+return{size,place,placeSky,setMode,trees3d,deep,zoom,frame(){ctl.update();gl.render(scene,cam);labels()}}}
+/* which target is chosen */
+function pick(n){const p=list.find(x=>x.o.n===n);choose(p||{o:{n,k:'sol'}});moment()}
+let chosen=null;
+function choose(p){chosen=p;const o=p.o,near={'Shadow crossing':'Jupiter','Close pairing':'Moon'}[o.kind];if(o.k==='sol'||near){sel=near||o.n;pick2=null}else pick2={n:o.n,ds:o.k==='ev'?null:o,al:p.al,az:p.az};kit3?.deep()}
+function moment(){if(!kit3)return;kit3.place();kit3.placeSky();$('tn').textContent=play?md(t):tf(t);$('hour').value=(t-night.a)/(night.z-night.a)*1000;
+ const p=chosen;$('name').textContent=p.o.n;$('tele').hidden=!p.t;let h=null;if(pick2)h=pick2.ds?A.Horizon(t,obs,pick2.ds.ra,pick2.ds.de,'normal'):p.al==null?null:{altitude:p.al,azimuth:p.az};else h=hor(sel,t);
+ $('pos').textContent=!p.t?'Not visible this night':(h?`${tf(t)}: ${h.altitude<0?'below the horizon':Math.round(h.altitude)+'° up, '+dir(h.azimuth)+(h.altitude<trees?', behind your trees':'')}. `:'')+`Best around ${tf(new Date(Math.round(p.t/9e5)*9e5))}`}
+function clock(){$('t0').textContent='Sunset '+tf(night.a);$('t1').textContent='Sunrise '+tf(night.z)}
+let play=0,keep,last=0,run=0;
+const stop=()=>{if(!play)return;play=0;$('play').setAttribute('aria-pressed','false');$('play').textContent='Play orbits';t=keep;moment()};
+const loop=q=>{if(!dlg.open){run=0;return}requestAnimationFrame(loop);if(!kit3)return;if(play&&q-last>33){last=q;t=new Date(+t+DAY);if(t.getFullYear()>2100)return stop();kit3.place();$('tn').textContent=md(t)}kit3.frame()};
+const mode2=m=>{if(m==='sky')stop();mode=m;kit3?.setMode(m);$('play').hidden=m!=='space';$('slide').hidden=false;if(kit3)kit3.size()};
+$('mSpace').onclick=()=>mode2('space');$('mSky').onclick=()=>mode2('sky');$('zin').onclick=()=>kit3?.zoom(.8);$('zout').onclick=()=>kit3?.zoom(1.25);
+$('play').onclick=()=>{if(play)return stop();if(!kit3)return;keep=t;play=1;$('play').setAttribute('aria-pressed','true');$('play').textContent='Stop'};
+$('hour').oninput=()=>{const v=$('hour').value;stop();t=new Date(+night.a+(night.z-night.a)*v/1000);moment()};
+$('tele').onclick=()=>{stop();onTele(chosen)};
+const shut=()=>{gen++;stop();if(dlg.open)dlg.close()};let pushed=false;$('back').onclick=()=>pushed?history.back():shut();dlg.addEventListener('cancel',e=>{e.preventDefault();$('back').onclick()});
+addEventListener('popstate',e=>{if(e.state?.sky)return;pushed=false;shut()});
+new ResizeObserver(()=>kit3?.size()).observe(stage);
+function aim(p){choose(p);t=new Date(p.t);moment();mode2('sky')}
+async function open(q){const me=++gen;obs=new A.Observer(q.lat,q.lon,0);night={a:new Date(q.set),z:new Date(q.rise)};list=q.list;trees=q.trees;onTele=q.tele;info={};B.forEach(b=>{const p=list.find(x=>x.o.n===b.n);info[b.n]={k:!p?'no':p.al>=25?'good':'low'}});
+ const p=q.target||list.find(x=>x.o.k==='sol')||list[0]||{o:{n:'Moon',k:'sol'}};choose(p);t=new Date(p.t||(q.set+q.rise)/2);mode=q.target?'sky':'space';
+ if(!dlg.open)dlg.showModal();if(!pushed)try{history.pushState({sky:1},'');pushed=true}catch(e){}clock();$('msg').textContent=kit3?'':'Loading the 3D view…';$('foot').style.visibility=kit3?'':'hidden';
+ if(!kit3){try{await load()}catch(e){if(me===gen)$('msg').textContent='The 3D view needs a connection the first time you open it. Go back and try again when you’re online.';return}await new Promise(r=>setTimeout(r,30));if(me!==gen)return;try{kit3=make()}catch(e){$('msg').textContent='This device couldn’t start the 3D view.';return}$('msg').textContent=''}
+ $('foot').style.visibility='';kit3.trees3d(trees);kit3.deep();kit3.size();moment();mode2(mode);if(!run){run=1;requestAnimationFrame(loop)}}
+return{open,aim,back:()=>$('back').onclick(),get isOpen(){return dlg.open}}})();
