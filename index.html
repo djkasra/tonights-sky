@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tonight's Sky</title><meta name="robots" content="noindex"><meta name="theme-color" content="#0d0d11">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Tonight's Sky">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d0d11;--up:#1a1a21;--line:#36353f;--ink:#f3efe6;--dim:#b8b3ab;--hot:#ff6250;--good:#93e6d6;--mid:#c9b3f2}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);color-scheme:dark;font:17px/1.45 Jost,Futura,"Avenir Next",sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+main,header{max-width:720px;margin:auto}h1{font-size:clamp(33px,9vw,46px);line-height:1.05;font-weight:500;margin:0 0 8px}h2{font-size:25px;font-weight:500;line-height:1.15;margin:34px 0 10px}p{margin:0 0 10px}
+.dim{color:var(--dim)}.small{font-size:15px}a{color:inherit}
+button,input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--up);border:1px solid var(--line);border-radius:7px;min-height:44px;padding:6px 14px}button{cursor:pointer}[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+header{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0 18px}
+#nights{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:18px 0 6px}#nights button{padding:9px 2px;display:grid;gap:3px;text-align:center;line-height:1.15}#nights b{font-weight:500}#nights span{font-size:14px}#nights i{height:5px;border-radius:3px;margin:3px 10px 0;background:var(--line)}
+i.go{background:var(--good)!important}i.maybe{background:var(--mid)!important}i.no{background:#6b6872!important}
+#cond{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}#cond div{border-top:1px solid var(--line);padding:9px 0;font-size:15px;color:var(--dim)}#cond b{display:block;font-weight:500;font-size:19px;color:var(--ink)}
+#chart{position:relative;margin:16px 0 4px;background:#09090d;border-radius:7px;overflow:hidden}#chart svg{display:block;width:100%}
+#picks{display:grid;gap:12px}.p{background:var(--up);border-radius:9px;padding:15px;display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:4px 14px}.p h3{font-size:23px;font-weight:500;margin:0;line-height:1.15}.p .when{color:var(--good);font-size:17px}.p>svg{grid-row:1/4;grid-column:2;width:92px;height:92px}.p p{margin:0}.p dl{grid-column:1/-1;margin:8px 0 0;display:grid;grid-template-columns:76px minmax(0,1fr);gap:4px 10px;font-size:16px;border-top:1px solid var(--line);padding-top:10px}.p dt{color:var(--dim)}.p dd{margin:0}
+#warn{background:var(--hot);color:#160503;padding:12px 15px;border-radius:9px;margin:22px 0;font-weight:500}
+details{border-top:1px solid var(--line);margin-top:28px;padding-top:12px}summary{font-size:21px;min-height:44px;cursor:pointer}label{display:grid;gap:4px;font-size:15px;color:var(--dim);margin:12px 0}label *{width:100%}
+#msg:not(:empty){background:var(--up);padding:14px;border-radius:9px;margin-bottom:16px}
+body.red::after{content:"";position:fixed;inset:0;background:#f00;mix-blend-mode:multiply;pointer-events:none;z-index:9}
+</style></head><body>
+<header><span id="where" class="dim">Tonight’s Sky</span><button id="red" aria-pressed="false">Red light</button></header>
+<main>
+<div id="msg" role="status"></div>
+<section id="start" hidden><h1>What’s worth looking at from here?</h1><p>The app needs your location to work out what is above you and how clear it will be.</p><p><button id="gps" style="background:var(--hot);color:#160503;border:0">Use my location</button></p>
+<form id="town"><label>Or search for a town<input id="q" type="search" autocomplete="off" placeholder="Town or city"></label><button>Search</button></form><div id="hits" class="row" style="margin-top:12px"></div></section>
+<section id="app" hidden>
+ <h1 id="verdict"></h1><p id="why"></p><div id="nights"></div>
+ <div id="chart"></div><p class="small dim" id="chartnote"></p>
+ <h2>Best targets</h2><div id="picks"></div><p><button id="more" style="margin-top:12px"></button></p>
+ <div id="warn">Never aim a telescope or its finder at the Sun without a proper solar filter on the front. The orange filter is not a solar filter.</div>
+ <h2>Air and weather</h2><div id="cond"></div>
+ <p class="small dim" id="fresh"></p><div class="row"><button id="refresh">Update forecast</button><button id="move">Change location</button></div>
+</section>
+<details id="set"><summary>Settings</summary>
+ <label>Telescope I’m taking out<select id="scope"><option value="both">Suggest the better one</option><option value="E">ETX-90 only</option><option value="L">LX200 10-inch only</option></select></label>
+ <label>I’ll stay out until<select id="late"><option value="22">10 PM</option><option value="24">Midnight</option><option value="26">2 AM</option><option value="36">Sunrise</option></select></label>
+ <label>How dark is my sky?<select id="dark"><option value="0">City, very few stars</option><option value="1">Suburb, main constellations visible</option><option value="2">Country, Milky Way visible</option></select></label>
+</details>
+<p class="small dim" style="margin-top:28px">Weather by <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0). Sky positions by Astronomy Engine. Your location is rounded to about half a mile before it is sent for the forecast, and is otherwise kept only on this phone. Steadiness is an estimate from high-altitude wind and gusts, not a measured seeing forecast. Trees and buildings are not included.</p>
+</main>
+<script src="astronomy.js"></script>
+<script>
+{
+const A=Astronomy,$=i=>document.getElementById(i),R=Math.PI/180,H=36e5;
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem('sky-'+k))??d}catch(e){return d}},put=(k,v)=>{try{localStorage.setItem('sky-'+k,JSON.stringify(v))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+/* deep-sky showpieces: name, RA hours, Dec degrees, kind, magnitude, appeal 0-1, size in arcminutes, what you see */
+const D=[['Orion Nebula (M42)',5.588,-5.39,'neb',4,1,60,'A glowing cloud with a tight group of four young stars, the Trapezium, at its heart.'],
+['Pleiades (M45)',3.79,24.12,'open',1.6,.85,110,'A big, bright cluster. It overfills both telescopes, so enjoy it in the 8×50 finder too.'],
+['Andromeda Galaxy (M31)',.712,41.27,'gal',3.4,.8,150,'A bright oval glow, the core of the nearest big galaxy. Look for its small companion M32 beside it.'],
+['Hercules Cluster (M13)',16.695,36.46,'glob',5.8,.95,20,'A ball of hundreds of thousands of stars. The LX200 breaks it into countless points.'],
+['Ring Nebula (M57)',18.893,33.03,'pn',8.8,.85,1.4,'A tiny smoke ring left by a dying star. Higher power helps it stand out.'],
+['Dumbbell Nebula (M27)',19.994,22.72,'pn',7.4,.8,8,'A soft, apple-core-shaped cloud thrown off by a dying star.'],
+['Whirlpool Galaxy (M51)',13.498,47.2,'gal',8.4,.65,11,'Two glowing cores side by side. Spiral arms need a dark sky and the LX200.'],
+['Bode’s Galaxy and the Cigar (M81, M82)',9.93,69.07,'gal',6.9,.75,27,'Two galaxies close together: one oval, one a thin streak.'],
+['Beehive Cluster (M44)',8.673,19.67,'open',3.7,.7,95,'A wide swarm of stars, best at the lowest power or in the finder.'],
+['Cluster M35',6.148,24.33,'open',5.3,.7,28,'A rich, even scatter of stars that fills the low-power view.'],
+['Cluster M37',5.873,32.55,'open',6.2,.75,24,'A fine dusting of faint stars around a brighter orange one.'],
+['Cluster M41',6.783,-20.73,'open',4.5,.6,38,'A loose, bright cluster just south of Sirius, with a reddish star near the middle.'],
+['Cluster M67',8.855,11.8,'open',6.1,.5,30,'One of the oldest open clusters known, a soft patch of many faint stars.'],
+['Crab Nebula (M1)',5.575,22.02,'pn',8.4,.45,6,'A faint grey smudge, the remains of a star seen to explode in 1054.'],
+['Double Cluster in Perseus',2.35,57.13,'open',4,.95,60,'Two sparkling clusters side by side. Use the lowest power to fit as much as you can.'],
+['Owl Cluster (NGC 457)',1.319,58.28,'open',6.4,.65,13,'Stars that trace a little owl with two bright eyes.'],
+['Eskimo Nebula (NGC 2392)',7.486,20.91,'pn',9.1,.55,.8,'A small, round blue-green glow around a central star.'],
+['Globular cluster M3',13.703,28.38,'glob',6.2,.75,18,'A dense, bright ball of old stars.'],
+['Globular cluster M5',15.309,2.08,'glob',5.6,.8,23,'A bright, slightly oval ball of stars, one of the best of its kind.'],
+['Globular cluster M15',21.5,12.17,'glob',6.2,.75,18,'A very compact ball of stars with an intense core.'],
+['Globular cluster M22',18.607,-23.9,'glob',5.1,.75,32,'A large, loose ball of stars low in the summer sky.'],
+['Wild Duck Cluster (M11)',18.851,-6.27,'open',5.8,.75,14,'So many stars packed together that it looks almost like a glowing wedge.'],
+['Lagoon Nebula (M8)',18.063,-24.38,'neb',6,.85,90,'A glowing cloud split by a dark lane, with a star cluster inside.'],
+['Swan Nebula (M17)',18.346,-16.17,'neb',6,.7,11,'A bright bar with a hook, like a swan on water.'],
+['Sombrero Galaxy (M104)',12.666,-11.62,'gal',8,.55,9,'A bright core crossed by a thin dark edge.'],
+['Leo pair (M65, M66)',11.33,13.05,'gal',8.9,.5,20,'Two galaxies together in one low-power view.'],
+['Blue Snowball (NGC 7662)',23.432,42.54,'pn',8.3,.55,.6,'A tiny blue-green disc, like a miniature planet.'],
+['Albireo',19.512,27.96,'dbl',3.1,.75,.6,'A gold star and a blue star side by side. Easy and beautiful in either telescope.'],
+['Castor',7.577,31.89,'dbl',1.6,.55,.1,'A close pair of white stars that needs steady air and higher power.'],
+['Mizar and Alcor',13.399,54.93,'dbl',2.2,.6,12,'A famous naked-eye pair where the brighter star turns out to be double itself.'],
+['Almach',2.065,42.33,'dbl',2.2,.6,.2,'A golden star with a small blue companion.']].map(([n,ra,de,k,m,a,s,t])=>({n,ra,de,k,m,a,s,t}));
+const P=[['Moon',.95,8,-3],['Venus',.6,8,-4],['Mars',.8,15,-6],['Jupiter',1,14,-6],['Saturn',1,14,-6],['Mercury',.4,6,-5],['Uranus',.4,25,-12],['Neptune',.3,25,-12]].map(([n,a,min,sun])=>({n,a,min,sun,k:'sol'}));
+let loc=get('loc'),wx=get('wx'),cfg={scope:'both',late:'24',dark:'1',...get('cfg',{})},plan=[],cur=0,all=false;
+for(const k in cfg){$(k).value=cfg[k];$(k).onchange=()=>{cfg[k]=$(k).value;put('cfg',cfg);build()}}
+const DIR=['north','northeast','east','southeast','south','southwest','west','northwest'],dir=a=>DIR[Math.round(a/45)%8];
+const tf=d=>new Date(d).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),near=(d)=>{const x=new Date(Math.round(d/9e5)*9e5);return tf(x)};
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const say=t=>$('msg').textContent=t;
+
+/* forecast */
+async function json(u){const c=new AbortController,t=setTimeout(()=>c.abort(),15000);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw Error(r.status);return await r.json()}finally{clearTimeout(t)}}
+async function load(force){
+ if(!force&&wx&&wx.key===loc.key&&Date.now()-wx.at<H)return build();
+ if(!wx||wx.key!==loc.key){wx=null;build()}
+ say('Getting the forecast…');const q=`latitude=${loc.lat}&longitude=${loc.lon}&timeformat=unixtime&timezone=auto`,f='https://api.open-meteo.com/v1/forecast?'+q+'&forecast_days=7&temperature_unit=fahrenheit&wind_speed_unit=mph&hourly=';
+ const[a,b,c]=await Promise.allSettled([json(f+'temperature_2m,dew_point_2m,cloud_cover,precipitation_probability,wind_speed_10m,wind_gusts_10m'),json(f+'wind_speed_250hPa'),json('https://air-quality-api.open-meteo.com/v1/air-quality?'+q+'&forecast_days=5&hourly=aerosol_optical_depth')]);
+ if(a.status!=='fulfilled'||!a.value.hourly){say(wx?'Couldn’t update the forecast. Showing the last one saved.':'Couldn’t get the forecast. Targets below are based on sky position only. Check your signal, then tap Update forecast.');return build()}
+ const h={},put1=(r,ks)=>{const o=r.value?.hourly;if(o)o.time.forEach((t,i)=>{const e=h[t]=h[t]||{};for(const[k,n]of ks)if(o[k]?.[i]!=null)e[n]=o[k][i]})};
+ put1(a,[['temperature_2m','t'],['dew_point_2m','d'],['cloud_cover','c'],['precipitation_probability','p'],['wind_speed_10m','w'],['wind_gusts_10m','g']]);put1(b,[['wind_speed_250hPa','j']]);put1(c,[['aerosol_optical_depth','a']]);
+ wx={at:Date.now(),key:loc.key,h};put('wx',wx);say('');build()}
+const at=d=>{const e=wx?.h[Math.round(d/H)*3600];return e&&e.c!=null?e:null};
+const steady=e=>!e?null:cl(1-((e.j??70)-35)/125)*.75+cl(1-((e.g??10)-8)/27)*.25; /* 0 rough, 1 steady; jet stream mph and gusts mph */
+const avg=(x,f)=>{const v=x.map(f).filter(q=>q!=null&&isFinite(q));return v.length?v.reduce((a,b)=>a+b)/v.length:null};
+
+/* one night */
+function night(i){const obs=new A.Observer(loc.lat,loc.lon,0),now=new Date,base=new Date(now);if(now.getHours()<6)base.setDate(base.getDate()-1);
+ const noon=new Date(base.getFullYear(),base.getMonth(),base.getDate()+i,12),s=A.SearchRiseSet('Sun',obs,-1,noon,1),r=s&&A.SearchRiseSet('Sun',obs,1,s.date,1);
+ const set=s&&r?+s.date:+noon+7*H,rise=s&&r?+r.date:+noon+17*H,end=Math.min(rise,+new Date(noon.getFullYear(),noon.getMonth(),noon.getDate(),+cfg.late)),from=i?set:Math.max(set,Math.min(+now,end-H/2)),T=[];
+ for(let t=from;t<=end;t+=H/3){const d=new Date(t),hz=(ra,de)=>A.Horizon(d,obs,ra,de,'normal'),eq=n=>A.Equator(n,d,obs,true,true),q=eq('Sun'),m=eq('Moon'),mh=hz(m.ra,m.dec);T.push({t,d,hz,eq,sun:hz(q.ra,q.dec).altitude,m,mAlt:mh.altitude,e:at(t)})}
+ const dk=T.filter(x=>x.sun<-6),W=dk.filter(x=>x.e),moon=A.Illumination('Moon',new Date((set+rise)/2)).phase_fraction;
+ /* clearest stretch */
+ let best=null,run=null;for(const x of W){if(x.e.c<=40&&(x.e.p??0)<40){run=run||{a:x.t};run.b=x.t;if(!best||run.b-run.a>best.b-best.a)best={...run}}else run=null}
+ const clear=best?(best.b-best.a)/H:0,has=W.length>0,cloud=avg(W,x=>x.e.c),wind=avg(W,x=>x.e.w),st=avg(W.filter(x=>x.e.j!=null),x=>steady(x.e));
+ const rough=wind!=null&&wind>22,v=!has?'?':clear>=1.4&&!rough?'go':(clear>=.5||cloud<65)?'maybe':'no';
+ const N={i,noon,set,rise,from,end,T,W,moon,best,cloud,wind,st,v,has,rain:W.length?Math.max(...W.map(x=>x.e.p??0)):null,temp:avg(W,x=>x.e.t),gap:W.length?Math.min(...W.map(x=>(x.e.t??99)-(x.e.d??0))):null,aod:avg(W,x=>x.e.a)};
+ N.picks=[...P,...D].map(o=>score(o,N)).filter(Boolean).sort((a,b)=>b.s-a.s);
+ /* keep the list varied: no more than 2 of one deep-sky kind near the top */
+ const cnt={},top=[],rest=[];N.picks.forEach(p=>{const k=p.o.k;cnt[k]=(cnt[k]||0)+1;(k!=='sol'&&cnt[k]>2?rest:top).push(p)});N.picks=[...top,...rest];return N}
+function score(o,N){let b=null;const sol=o.k==='sol',dbl=o.k==='dbl',dk=+cfg.dark;let mag=o.m;if(sol){mag=A.Illumination(o.n,N.noon).mag}
+ if(cfg.scope==='E'&&(o.k==='gal'&&o.m>7||o.k==='pn'&&o.m>8.9))return null;
+ if(o.k==='gal'&&dk===0&&o.m>4)return null;
+ for(const x of N.T){if(x.sun>(sol?o.sun:dbl?-9:-14))continue;const q=sol?x.eq(o.n):{ra:o.ra,dec:o.de},h=x.hz(q.ra,q.dec),al=h.altitude,min=sol?o.min:20;if(al<min)continue;
+  let s=o.a*(.45+.55*cl((al-min)/(48-min)));if(x.e)s*=.12+.88*Math.pow(1-x.e.c/100,1.3);
+  if(sol||dbl){const y=steady(x.e);if(y!=null&&o.n!=='Moon')s*=.75+.25*y}
+  else{if(x.mAlt>0){const c=Math.sin(q.dec*R)*Math.sin(x.m.dec*R)+Math.cos(q.dec*R)*Math.cos(x.m.dec*R)*Math.cos((q.ra-x.m.ra)*15*R),sep=Math.acos(cl(c,-1,1))/R,w=o.k==='gal'?.75:o.k==='neb'?.5:o.k==='pn'?.35:.3;s*=1-w*N.moon*(sep<30?1.2:1)}
+   s*=o.k==='gal'?[.2,.65,1][dk]:o.k==='neb'?[.6,.88,1][dk]:o.k==='pn'?[.5,.8,1][dk]:[.7,.9,1][dk];if(x.e?.a>.25)s*=.85}
+  if(!b||s>b.s)b={s,t:x.t,al,az:h.azimuth,e:x.e}}
+ if(!b||b.s<.02)return null;b.o=o;b.mag=mag;return b}
+/* eyepiece advice follows the cheat sheet, stepped down when the air is rough */
+function gear(p){const o=p.o,y=steady(p.e),rough=y!=null&&y<.35,calm=y!=null&&y>.7,E={lo:'26 mm, 48×',bar:'26 mm + 2× Barlow, 96×',hi:'9 mm, 139×'},L={lo:'26 mm, 62×',bar:'26 mm + 2× Barlow, 123×',hi:'9 mm, 178×',top:'6.7 mm, 239×'};let e,l,s='L',x='';
+ if(o.n==='Moon'){e='26 mm (48×) for the whole Moon, then '+(rough?E.bar:E.hi);l='26 mm (62×), then '+(rough?L.bar:L.hi);s='E'}
+ else if(o.n==='Jupiter'||o.n==='Saturn'){e=rough?E.bar:E.hi;l=rough?L.bar:calm?L.top:L.hi;if(o.n==='Jupiter')x='Try the orange filter for more contrast in the cloud bands.'}
+ else if(o.n==='Mars'){e=rough?E.bar:E.hi;l=rough?L.bar:calm?L.top:L.hi;x='Screw the orange filter into the eyepiece to bring out dark markings.'}
+ else if(o.n==='Venus'||o.n==='Mercury'){e=E.bar;l=L.bar;s='E'}
+ else if(o.k==='sol'){e='26 mm to find it, then '+E.hi;l='26 mm to find it, then '+(rough?L.bar:L.hi)}
+ else if(o.k==='pn'&&o.s<3){e='26 mm to find it, then '+E.bar;l='26 mm to find it, then '+L.bar}
+ else if(o.k==='dbl'&&o.s<1){e=o.s<.3?(rough?E.bar:E.hi):E.lo;l=o.s<.3?(rough?L.bar:L.hi):L.lo;s='E'}
+ else if(o.k==='glob'){e=E.lo;l=L.lo+', then add the Barlow for 123×'}
+ else{e=E.lo;l=L.lo;if(o.s>45)s='E'}
+ if(rough&&(o.k==='sol'||o.k==='dbl'))x=(x+' The air looks unsteady, so stay at modest power.').trim();
+ const w=cfg.scope==='both'?s:cfg.scope;return{w:w==='E'?'ETX-90':'LX200 10-inch',ep:w==='E'?e:l,alt:cfg.scope==='both'?(w==='E'?'LX200: '+l:'ETX-90: '+e):'',x}}
+function see(p){const o=p.o,d=new Date(p.t);if(o.t)return o.t;const I=A.Illumination(o.n,d),pc=Math.round(I.phase_fraction*100);
+ if(o.n==='Jupiter'){const g=A.GeoVector('Jupiter',d,true),n=Math.hypot(g.x,g.y,g.z),u=[g.x/n,g.y/n,g.z/n],k=Object.entries(A.JupiterMoons(d)).filter(([,v])=>{const z=v.x*u[0]+v.y*u[1]+v.z*u[2];return Math.sqrt(Math.max(0,v.x**2+v.y**2+v.z**2-z*z))>4.779e-4}).length;return`Dark cloud belts and ${k} of its 4 bright moons lined up beside it.`}
+ return{Moon:`${pc}% lit.${pc>92?' So full that craters look flat; the bright rays around Tycho are the thing to see.':' Look along the edge between light and dark, where craters cast shadows.'}`,Venus:`A brilliant white shape, ${pc}% lit, like a tiny Moon. ${d.getHours()<12?'Stop before the Sun comes up.':'Wait until the Sun has fully set.'}`,Mercury:`A tiny ${pc}% lit disc, low in the twilight. ${d.getHours()<12?'Stop before the Sun comes up.':'Wait until the Sun has fully set.'}`,Mars:'An orange disc. Look for a pale polar cap and darker patches.',Saturn:`The rings, tilted ${Math.abs(I.ring_tilt||0).toFixed(0)}° to us${Math.abs(I.ring_tilt||0)<8?', so they look thin right now':''}, and Titan as a nearby star-like point.`,Uranus:'A small, pale blue-green disc. The computer pointing will help you find it.',Neptune:'A faint bluish point. Finding it is the achievement.'}[o.n]}
+
+/* drawing */
+function dial(p){const x=46+34*Math.sin(p.az*R)*(1-p.al/90),y=46-34*Math.cos(p.az*R)*(1-p.al/90);return`<svg viewBox="0 0 92 92" role="img" aria-label="${Math.round(p.al)} degrees up in the ${dir(p.az)}"><circle cx="46" cy="46" r="34" fill="#0a0a0f" stroke="#5a5866"/><circle cx="46" cy="46" r="17" fill="none" stroke="#36353f"/><g fill="#b8b3ab" font-size="11" text-anchor="middle"><text x="46" y="9">N</text><text x="46" y="91">S</text><text x="86" y="50">E</text><text x="6" y="50">W</text></g><path d="M46 46L${x.toFixed(1)} ${y.toFixed(1)}" stroke="#ff6250" stroke-width="2"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="#ff6250"/></svg>`}
+function chart(N){const w=Math.max(300,$('chart').clientWidth),n=N.picks.slice(0,5),h=104+n.length*34+8,a=N.from,z=Math.max(N.end,a+H/2),X=t=>12+(t-a)/(z-a)*(w-24);let s=`<svg viewBox="0 0 ${w} ${h}" height="${h}" role="img" aria-label="Cloud cover by hour and the best time for each target">`;
+ for(let i=0;i<34;i++){const q=(i*7919%997)/997,r=(i*4801%991)/991;s+=`<circle cx="${(q*w).toFixed(0)}" cy="${(r*76+4).toFixed(0)}" r="${i%5?1:1.7}" fill="#f3efe6" opacity=".7"/>`}
+ if(N.has){let p=`M${X(a)} 84`,ok=0;N.T.forEach(x=>{if(x.e){p+=`L${X(x.t).toFixed(1)} ${(84-x.e.c*.78).toFixed(1)}`;ok=x.t}});s+=`<path d="${p}L${X(ok).toFixed(1)} 84Z" fill="#8f8c98" opacity=".88"/>`}
+ s+=`<path d="M0 84H${w}" stroke="#36353f"/>`;const step=(z-a)/H>7?2:1;let t0=new Date(a);t0.setMinutes(0,0,0);let last=-99;for(let t=+t0+H;t<z;t+=H*step){const x=X(t);if(x<20||x>w-20||x-last<44)continue;last=x;s+=`<text x="${x}" y="100" text-anchor="middle" fill="#b8b3ab" font-size="13">${new Date(t).toLocaleTimeString([],{hour:'numeric'})}</text>`}
+ n.forEach((p,i)=>{const y=122+i*34,x=X(p.t),e=x>w*.55;s+=`<path d="M12 ${y}H${w-12}" stroke="#26252d"/><circle cx="${x}" cy="${y}" r="6" fill="#ff6250"/><text x="${x+(e?-12:12)}" y="${y+5}" text-anchor="${e?'end':'start'}" fill="#f3efe6" font-size="15" stroke="#09090d" stroke-width="4" paint-order="stroke">${esc(p.o.n.replace(/ \(.*/,''))}</text>`});return s+'</svg>'}
+function build(){if(!loc)return;$('start').hidden=true;$('app').hidden=false;$('where').textContent=loc.name||'My location';plan=[0,1,2,3,4].map(night);show()}
+const nm=N=>N.i===0?'Tonight':N.noon.toLocaleDateString([],{weekday:'long'});
+function show(){const N=plan[cur],b=N.best,first=N.picks[0],n=nm(N);
+ $('verdict').textContent=N.v==='?'?`${n}: no forecast yet`:N.v==='go'?`${n} looks good`:N.v==='maybe'?`${n} is a maybe`:`${n} looks cloudy`;
+ const st=N.st==null?'':N.st>.7?' The air should be steady enough for high power.':N.st<.35?' The air looks unsteady, so keep to lower power.':'';
+ $('why').textContent=N.v==='?'?'Targets are listed by position in the sky only.':(b&&b.b-b.a>=H/2?`Clearest from ${near(b.a)} to ${near(b.b)}.`:`About ${Math.round(N.cloud)}% cloud on average.`)+(N.wind>22?' It will be windy.':'')+st+(first&&N.v!=='no'?` Start with ${first.o.n.replace(/ \(.*/,'')} around ${near(first.t)}.`:'')+(N.i>2?' This far ahead, check again closer to the night.':'');
+ $('nights').innerHTML=plan.map((q,i)=>`<button data-i="${i}" aria-pressed="${i===cur}"><b>${i?q.noon.toLocaleDateString([],{weekday:'short'}):'Tonight'}</b><span>${q.v==='?'?'No data':q.v==='go'?'Good':q.v==='maybe'?'Maybe':'Cloudy'}</span><i class="${q.v}"></i></button>`).join('');
+ $('chart').innerHTML=chart(N);$('chartnote').textContent=(N.has?'Grey shape: cloud cover, taller is cloudier. ':'')+'Red dots: the best time for each target.';
+ const L=all?N.picks:N.picks.slice(0,5);$('picks').innerHTML=L.map(p=>{const g=gear(p);return`<article class="p"><h3>${esc(p.o.n)}</h3><p class="when">Best around ${near(p.t)}</p><p class="small dim">${Math.round(p.al)}° up in the ${dir(p.az)}${p.e?`, ${Math.round(p.e.c)}% cloud`:''}</p>${dial(p)}<dl><dt>Use</dt><dd>${g.w}, ${g.ep}${g.alt?`<br><span class="dim small">${g.alt}</span>`:''}</dd><dt>Look for</dt><dd>${esc(see(p))}</dd>${g.x?`<dt>Tip</dt><dd>${g.x}</dd>`:''}</dl></article>`}).join('')||'<p>Nothing well placed before your finish time. Try staying out later in Settings.</p>';
+ $('more').hidden=N.picks.length<=5;$('more').textContent=all?'Show fewer':`Show all ${N.picks.length} targets`;
+ const c=[[N.cloud==null?'No data':Math.round(N.cloud)+'%','average cloud'],[N.st==null?'No data':N.st>.7?'Steady':N.st<.35?'Unsteady':'Average','air steadiness (estimate)'],[N.aod==null?'No data':N.aod<.12?'Clear':N.aod<.3?'Some haze':'Hazy','haze, smoke and dust'],[Math.round(N.moon*100)+'% lit',!N.T.some(x=>x.mAlt>0)?'Moon, below the horizon while you are out':N.moon>.6?'Moon, washes out faint targets':'Moon'],[N.temp==null?'No data':Math.round(N.temp)+'°F'+(N.wind!=null?', '+Math.round(N.wind)+' mph wind':''),'while you are out'],[N.gap==null?'No data':N.gap<4?'Likely':N.gap<8?'Possible':'Unlikely','dew or frost on the lens'],[N.rain==null?'No data':N.rain+'%','highest chance of rain or snow'],[tf(N.set),'sunset; let the LX200 cool outside 30 to 60 minutes']];
+ $('cond').innerHTML=c.map(x=>`<div><b>${x[0]}</b>${x[1]}</div>`).join('');$('fresh').textContent=wx?'Forecast updated '+new Date(wx.at).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'})+'.':''}
+
+/* location */
+const setLoc=(la,lo,name)=>{loc={lat:+la.toFixed(2),lon:+lo.toFixed(2),name};loc.key=loc.lat+','+loc.lon;put('loc',loc);cur=0;load()};
+const locate=quiet=>{if(!navigator.geolocation)return quiet||say('This browser can’t share a location. Search for your town instead.');if(!quiet)say('Finding you…');navigator.geolocation.getCurrentPosition(p=>{const{latitude:a,longitude:b}=p.coords;if(quiet&&loc&&Math.hypot(a-loc.lat,b-loc.lon)<.15)return;say('');setLoc(a,b,'My location')},e=>quiet||say(e.code===1?'Location is turned off for this app. Allow it in your phone’s settings, or search for your town.':'Couldn’t find your location. Try again, or search for your town.'),{maximumAge:6e5,timeout:15000})};
+const ask=()=>{$('app').hidden=true;$('start').hidden=false};
+$('gps').onclick=()=>{put('gps',true);locate()};$('move').onclick=()=>{ask();scrollTo(0,0)};$('refresh').onclick=()=>{load(true);scrollTo(0,0)};
+$('town').onsubmit=async e=>{e.preventDefault();const v=$('q').value.trim();if(!v)return;say('Searching…');try{const r=(await json('https://geocoding-api.open-meteo.com/v1/search?count=5&name='+encodeURIComponent(v))).results||[];say(r.length?'':'No town found. Try the town name alone, without the state.');$('hits').innerHTML='';r.forEach(x=>{const b=document.createElement('button');b.textContent=[x.name,x.admin1,x.country_code].filter(Boolean).join(', ');b.onclick=()=>{put('gps',false);setLoc(x.latitude,x.longitude,x.name)};$('hits').append(b)})}catch(x){say('Couldn’t search just now. Check your signal and try again.')}};
+$('nights').onclick=e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.i;all=false;show();$('nights').children[cur].focus({preventScroll:true})}};
+$('more').onclick=()=>{all=!all;show()};
+const red=v=>{document.body.classList.toggle('red',v);$('red').setAttribute('aria-pressed',v);put('red',v)};$('red').onclick=()=>red(!document.body.classList.contains('red'));red(get('red',false));
+if(loc){load();if(get('gps'))locate(true)}else ask();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&loc)load()});
+let rw=innerWidth;addEventListener('resize',()=>{if(loc&&innerWidth!==rw){rw=innerWidth;show()}});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script></body></html>
