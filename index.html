@@ -20,6 +20,8 @@ i.go{background:var(--good)!important}i.maybe{background:var(--mid)!important}i.
 #picks{display:grid;gap:12px}.p{background:var(--up);border-radius:9px;padding:15px;display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:4px 14px}.p h3{font-size:23px;font-weight:500;margin:0;line-height:1.15}.p .when{color:var(--good);font-size:17px}.p>svg{grid-row:1/4;grid-column:2;width:92px;height:92px}.p p{margin:0}.p dl{grid-column:1/-1;margin:8px 0 0;display:grid;grid-template-columns:76px minmax(0,1fr);gap:4px 10px;font-size:16px;border-top:1px solid var(--line);padding-top:10px}.p dt{color:var(--dim)}.p dd{margin:0}
 #warn{background:var(--hot);color:#160503;padding:12px 15px;border-radius:9px;margin:22px 0;font-weight:500}
 details{border-top:1px solid var(--line);margin-top:28px;padding-top:12px}summary{font-size:21px;min-height:44px;cursor:pointer}label{display:grid;gap:4px;font-size:15px;color:var(--dim);margin:12px 0}label *{width:100%}
+#score{display:flex;gap:16px;align-items:center;margin-bottom:12px}#num{flex:none;width:96px;height:96px;border-radius:50%;display:grid;place-content:center;text-align:center;font-weight:500;font-size:38px;line-height:1;background:var(--good);color:#0d0d11}#num small{display:block;font-size:14px;font-weight:400}#num.maybe{background:var(--mid)}#num.no{background:#8b8893}#score h1{margin:0;font-size:clamp(29px,8vw,42px)}#parts{display:grid;gap:7px;margin:0 0 14px}#parts div{display:grid;grid-template-columns:132px minmax(0,1fr) 34px;gap:10px;align-items:center;font-size:16px}#parts i{height:9px;border-radius:5px;background:var(--up);overflow:hidden}#parts u{display:block;height:100%;background:var(--good)}#parts span:last-child{text-align:right}
+#ev div{border-top:1px solid var(--line);padding:10px 0}#ev time{color:var(--good)}#ev b{display:block;font-weight:500;font-size:19px}#ev span{color:var(--dim);font-size:16px}
 #msg:not(:empty){background:var(--up);padding:14px;border-radius:9px;margin-bottom:16px}
 body.red::after{content:"";position:fixed;inset:0;background:#f00;mix-blend-mode:multiply;pointer-events:none;z-index:9}
 </style></head><body>
@@ -29,9 +31,10 @@ body.red::after{content:"";position:fixed;inset:0;background:#f00;mix-blend-mode
 <section id="start" hidden><h1>What’s worth looking at from here?</h1><p>The app needs your location to work out what is above you and how clear it will be.</p><p><button id="gps" style="background:var(--hot);color:#160503;border:0">Use my location</button></p>
 <form id="town"><label>Or search for a town<input id="q" type="search" autocomplete="off" placeholder="Town or city"></label><button>Search</button></form><div id="hits" class="row" style="margin-top:12px"></div></section>
 <section id="app" hidden>
- <h1 id="verdict"></h1><p id="why"></p><div id="nights"></div>
+ <div id="score"><b id="num"></b><div><h1 id="verdict"></h1></div></div><div id="parts"></div><p id="why"></p><div id="nights"></div>
  <div id="chart"></div><p class="small dim" id="chartnote"></p>
- <h2>Best targets</h2><div id="picks"></div><p><button id="more" style="margin-top:12px"></button></p>
+ <h2>Best targets</h2><label for="trees" style="margin-top:0"><span>My treetops reach <b id="treeout" style="color:var(--ink);font-weight:500"></b></span><input id="trees" type="range" min="0" max="65" step="5" style="padding:0;border:0;background:none;accent-color:var(--hot)"></label><div id="picks"></div><p><button id="more" style="margin-top:12px"></button></p>
+ <h2>Coming up</h2><div id="ev"></div>
  <div id="warn">Never aim a telescope or its finder at the Sun without a proper solar filter on the front. The orange filter is not a solar filter.</div>
  <h2>Air and weather</h2><div id="cond"></div>
  <p class="small dim" id="fresh"></p><div class="row"><button id="refresh">Update forecast</button><button id="move">Change location</button></div>
@@ -41,7 +44,7 @@ body.red::after{content:"";position:fixed;inset:0;background:#f00;mix-blend-mode
  <label>I’ll stay out until<select id="late"><option value="22">10 PM</option><option value="24">Midnight</option><option value="26">2 AM</option><option value="36">Sunrise</option></select></label>
  <label>How dark is my sky?<select id="dark"><option value="0">City, very few stars</option><option value="1">Suburb, main constellations visible</option><option value="2">Country, Milky Way visible</option></select></label>
 </details>
-<p class="small dim" style="margin-top:28px">Weather by <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0). Sky positions by Astronomy Engine. Your location is rounded to about half a mile before it is sent for the forecast, and is otherwise kept only on this phone. Steadiness is an estimate from high-altitude wind and gusts, not a measured seeing forecast. Trees and buildings are not included.</p>
+<p class="small dim" style="margin-top:28px">Weather from the US National Weather Service, <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) and Environment and Climate Change Canada. Sky positions by Astronomy Engine. Your location is rounded to about half a mile before it is sent to these services, and is otherwise kept only on this phone. Where Environment Canada has no value, steadiness is estimated from high-altitude wind and gusts. Meteor shower and comet notes come from published forecasts, and comets can surprise.</p>
 </main>
 <script src="astronomy.js"></script>
 <script>
@@ -80,10 +83,16 @@ const D=[['Orion Nebula (M42)',5.588,-5.39,'neb',4,1,60,'A glowing cloud with a 
 ['Albireo',19.512,27.96,'dbl',3.1,.75,.6,'A gold star and a blue star side by side. Easy and beautiful in either telescope.'],
 ['Castor',7.577,31.89,'dbl',1.6,.55,.1,'A close pair of white stars that needs steady air and higher power.'],
 ['Mizar and Alcor',13.399,54.93,'dbl',2.2,.6,12,'A famous naked-eye pair where the brighter star turns out to be double itself.'],
-['Almach',2.065,42.33,'dbl',2.2,.6,.2,'A golden star with a small blue companion.']].map(([n,ra,de,k,m,a,s,t])=>({n,ra,de,k,m,a,s,t}));
+['Almach',2.065,42.33,'dbl',2.2,.6,.2,'A golden star with a small blue companion.'],
+['Triangulum Galaxy (M33)',1.564,30.66,'gal',5.7,.42,60,'A very large, very faint glow. Only worth trying on the darkest, clearest nights.'],
+['Caroline’s Rose (NGC 7789)',23.957,56.71,'open',6.7,.6,16,'A rich cluster whose loops of faint stars look a little like rose petals.'],
+['Cluster M46 and its nebula',7.696,-14.81,'open',6.1,.55,25,'A field of even, faint stars with a tiny round nebula in front of it, a bonus for the LX200.'],
+['Sigma Orionis',5.646,-2.6,'dbl',3.8,.6,.7,'Not one star but four or five in a small group, just below Orion’s belt.'],
+['Algieba',10.333,19.84,'dbl',2,.6,.08,'Two golden stars almost touching, in the mane of Leo.']].map(([n,ra,de,k,m,a,s,t])=>({n,ra,de,k,m,a,s,t}));
 const P=[['Moon',.95,8,-3],['Venus',.6,8,-4],['Mars',.8,15,-6],['Jupiter',1,14,-6],['Saturn',1,14,-6],['Mercury',.4,6,-5],['Uranus',.4,25,-12],['Neptune',.3,25,-12]].map(([n,a,min,sun])=>({n,a,min,sun,k:'sol'}));
-let loc=get('loc'),wx=get('wx'),cfg={scope:'both',late:'24',dark:'1',...get('cfg',{})},plan=[],cur=0,all=false;
+let loc=get('loc'),wx=get('wx'),cfg={scope:'both',late:'24',dark:'1',trees:'30',...get('cfg',{})},plan=[],cur=0,all=false;
 for(const k in cfg){$(k).value=cfg[k];$(k).onchange=()=>{cfg[k]=$(k).value;put('cfg',cfg);build()}}
+const treeText=()=>{const v=+$('trees').value;$('treeout').textContent=v?`${v}° up, about ${v/10} ${v===10?'fist':'fists'} at arm’s length`:'the horizon, no trees'};treeText();$('trees').oninput=treeText;
 const DIR=['north','northeast','east','southeast','south','southwest','west','northwest'],dir=a=>DIR[Math.round(a/45)%8];
 const tf=d=>new Date(d).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),near=(d)=>{const x=new Date(Math.round(d/9e5)*9e5);return tf(x)};
 const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
@@ -96,13 +105,39 @@ async function load(force){
  if(!wx||wx.key!==loc.key){wx=null;build()}
  say('Getting the forecast…');const q=`latitude=${loc.lat}&longitude=${loc.lon}&timeformat=unixtime&timezone=auto`,f='https://api.open-meteo.com/v1/forecast?'+q+'&forecast_days=7&temperature_unit=fahrenheit&wind_speed_unit=mph&hourly=';
  const[a,b,c]=await Promise.allSettled([json(f+'temperature_2m,dew_point_2m,cloud_cover,precipitation_probability,wind_speed_10m,wind_gusts_10m'),json(f+'wind_speed_250hPa'),json('https://air-quality-api.open-meteo.com/v1/air-quality?'+q+'&forecast_days=5&hourly=aerosol_optical_depth')]);
- if(a.status!=='fulfilled'||!a.value.hourly){say(wx?'Couldn’t update the forecast. Showing the last one saved.':'Couldn’t get the forecast. Targets below are based on sky position only. Check your signal, then tap Update forecast.');return build()}
- const h={},put1=(r,ks)=>{const o=r.value?.hourly;if(o)o.time.forEach((t,i)=>{const e=h[t]=h[t]||{};for(const[k,n]of ks)if(o[k]?.[i]!=null)e[n]=o[k][i]})};
- put1(a,[['temperature_2m','t'],['dew_point_2m','d'],['cloud_cover','c'],['precipitation_probability','p'],['wind_speed_10m','w'],['wind_gusts_10m','g']]);put1(b,[['wind_speed_250hPa','j']]);put1(c,[['aerosol_optical_depth','a']]);
- wx={at:Date.now(),key:loc.key,h};put('wx',wx);say('');build()}
+ const h={},add=(r,ks)=>{const o=r.value?.hourly;if(o)o.time.forEach((t,i)=>{const e=h[t]=h[t]||{};for(const[k,n]of ks)if(o[k]?.[i]!=null)e[n]=o[k][i]})},src=[];
+ add(a,[['temperature_2m','t'],['dew_point_2m','d'],['cloud_cover','c'],['precipitation_probability','p'],['wind_speed_10m','w'],['wind_gusts_10m','g']]);add(b,[['wind_speed_250hPa','j']]);add(c,[['aerosol_optical_depth','a']]);
+ const key=loc.key,us=await nws(h).catch(()=>false);if(key!==loc.key)return;
+ if(!us&&!(a.value?.hourly)){say(wx?'Couldn’t update the forecast. Showing the last one saved.':'Couldn’t get the forecast. Targets below are based on sky position only. Check your signal, then tap Update forecast.');return build()}
+ const old=wx?.key===key?wx.h:{};for(const t in h)if(old[t]){h[t].s??=old[t].s;h[t].r??=old[t].r}
+ wx={at:Date.now(),key,h,us,ec:wx?.key===key&&wx.ec};put('wx',wx);say('');build();
+ canada(key).then(n=>{if(n&&wx?.key===key){wx.ec=true;put('wx',wx);build()}})}
+/* US National Weather Service: 2.5 km grid, replaces cloud, temperature, wind and rain chance where it covers */
+async function nws(h){const p=await json(`https://api.weather.gov/points/${loc.lat},${loc.lon}`),u=p.properties?.forecastGridData;if(!u||!u.startsWith('https://api.weather.gov/'))return false;const g=(await json(u)).properties;let n=0;
+ const F=v=>v*9/5+32,M=v=>v*.621371;for(const[k,f,cv]of[['skyCover','c'],['temperature','t',F],['dewpoint','d',F],['windSpeed','w',M],['windGust','g',M],['probabilityOfPrecipitation','p']]){const q=g[k];if(!q?.values)continue;const conv=cv&&!/degF|mi_h/.test(q.uom||'')?cv:x=>x;
+  for(const v of q.values){if(v.value==null)continue;const[s,d]=v.validTime.split('/'),m=/P(?:(\d+)D)?(?:T(?:(\d+)H)?)?/.exec(d)||[],hrs=Math.min(240,(+m[1]||0)*24+(+m[2]||0)||1),t0=Math.round(Date.parse(s)/H)*3600;for(let i=0;i<hrs;i++){(h[t0+i*3600]??={})[f]=conv(v.value);if(f==='c')n++}}}return n>0}
+/* Environment Canada RDPS astronomy forecast: seeing and transparency, 0 cloudy, 1 very bad to 5 excellent, about 84 hours */
+async function canada(key){const jobs=[],now=Date.now();let ok=0;const{lat,lon}=loc,box=[lat-.01,lon-.01,lat+.01,lon+.01].map(v=>v.toFixed(3)).join(',');
+ for(const N of plan.slice(0,4))for(let i=1;i<=9;i+=2){const t=Math.round((N.set+i*H)/H)*3600;if(t*1000<N.rise&&t*1000>now-H&&t*1000<now+82*H)for(const[l,f]of[['SeeingIndex','s'],['SkyTransparencyIndex','r']])jobs.push([t,l,f])}
+ const work=async()=>{for(let j;j=jobs.shift();){const[t,l,f]=j,L='RDPS_10km_'+l;try{const v=(await json('https://geo.weather.gc.ca/geomet/?'+new URLSearchParams({SERVICE:'WMS',VERSION:'1.3.0',REQUEST:'GetFeatureInfo',LAYERS:L,QUERY_LAYERS:L,CRS:'EPSG:4326',BBOX:box,WIDTH:11,HEIGHT:11,I:5,J:5,FORMAT:'image/png',INFO_FORMAT:'application/json',TIME:new Date(t*1000).toISOString().replace('.000Z','Z')}))).features?.[0]?.properties?.value;
+   if(Number.isInteger(v)&&v>=0&&v<=5&&wx?.key===key){ok++;for(const x of[t-3600,t,t+3600])if(wx.h[x]&&(x===t||wx.h[x][f+'x']!==1)){wx.h[x][f]=v;if(x===t)wx.h[x][f+'x']=1}}}catch(e){if(!ok&&++fail>5)return}}};let fail=0;await Promise.all([work(),work(),work()]);return ok}
 const at=d=>{const e=wx?.h[Math.round(d/H)*3600];return e&&e.c!=null?e:null};
-const steady=e=>!e?null:cl(1-((e.j??70)-35)/125)*.75+cl(1-((e.g??10)-8)/27)*.25; /* 0 rough, 1 steady; jet stream mph and gusts mph */
+const steady=e=>!e?null:e.s?(e.s-1)/4:cl(1-((e.j??70)-35)/125)*.75+cl(1-((e.g??10)-8)/27)*.25; /* 0 rough, 1 steady; Environment Canada seeing 1 to 5, otherwise jet stream and gusts in mph */
 const avg=(x,f)=>{const v=x.map(f).filter(q=>q!=null&&isFinite(q));return v.length?v.reduce((a,b)=>a+b)/v.length:null};
+
+/* one-night phenomena worth a look: meteor showers, close pairings, moon shadows crossing Jupiter, Comet Encke */
+function phenom(a,z,tr,ob){const out=[],R=Math.PI/180,al=(ra,de,d)=>A.Horizon(d,ob,ra,de,'normal'),eq=(n,d)=>A.Equator(n,d,ob,true,true),tm=d=>d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),S=[];
+ for(let q=a;q<=z;q+=6e5){const d=new Date(q),s=eq('Sun',d);if(al(s.ra,s.dec,d).altitude<-7)S.push(d)}if(!S.length)return out;
+ const e0=new Date(a),day=(m,d)=>Math.abs(new Date(e0.getFullYear(),m-1,d)-new Date(e0.getFullYear(),e0.getMonth(),e0.getDate()))/864e5,add=(n,k,at,s,t,use,x={})=>out.push({s,at,...x,o:{n,k:'ev',kind:k,t,use}});
+ for(const[m,d,n,ra,de,w,s,x]of[[1,3,'Quadrantid meteor shower',15.33,49.7,.4,.95,'A short, strong peak that builds after midnight.'],[4,22,'Lyrid meteor shower',18.07,33.3,.4,.6,'A modest shower with the odd bright fireball.'],[8,12,'Perseid meteor shower',3.2,58,1.1,1,'The best-loved shower of the year, with fast, bright meteors.'],[10,21,'Orionid meteor shower',6.35,15.6,.4,.55,'Fast meteors shed by Halley’s Comet.'],[12,13,'Geminid meteor shower',7.5,32.3,1.1,1,'Usually the richest shower of the year.']]){if(day(m,d)>w)continue;let b=S[0],h=-9;for(const q of S){const y=al(ra,de,q).altitude;if(y>h){h=y;b=q}}add(n,'Meteor shower',b,s*(h>25?1:.75),x+' Lie back and watch the widest open patch of sky you have.','Just your eyes, no telescope')}
+ const pl=[...['Venus','Mars','Jupiter','Saturn'].map(n=>[n,d=>eq(n,d)]),['the Pleiades',()=>({ra:3.79,dec:24.12})]];
+ for(const[n,f]of pl){let b=null;for(const d of S.filter((_,i)=>i%3===0)){const m=eq('Moon',d),h=al(m.ra,m.dec,d);if(h.altitude<Math.max(12,tr))continue;const p=f(d),c=Math.sin(m.dec*R)*Math.sin(p.dec*R)+Math.cos(m.dec*R)*Math.cos(p.dec*R)*Math.cos((m.ra-p.ra)*15*R),g=Math.acos(Math.max(-1,Math.min(1,c)))/R;if(g<4.5&&(!b||h.altitude>b.al))b={d,g,al:h.altitude,az:h.azimuth}}
+  if(b)add('Moon beside '+n,'Close pairing',b.d,.72,`About ${Math.max(1,Math.round(b.g))}° apart, a lovely pair by eye${b.g<.9?' and close enough to share one low-power view':''}.`,b.g<.9?'ETX-90, 26 mm, 48×':'Your eyes or the 8×50 finder',{al:b.al,az:b.az})}
+ const J=S.map(d=>{const p=eq('Jupiter',d);return[d,al(p.ra,p.dec,d)]}).filter(x=>x[1].altitude>=Math.max(15,tr));
+ if(J.length){const nm={io:'Io',europa:'Europa',ganymede:'Ganymede',callisto:'Callisto'},hit={};for(const[d,h]of J){const s=A.HelioVector('Jupiter',d),r=Math.hypot(s.x,s.y,s.z),u=[s.x/r,s.y/r,s.z/r],M=A.JupiterMoons(d);for(const k in nm){const v=M[k],q=v.x*u[0]+v.y*u[1]+v.z*u[2];if(q<0&&Math.sqrt(Math.max(0,v.x**2+v.y**2+v.z**2-q*q))<4.6e-4)(hit[k]??=[]).push([d,h])}}
+  for(const k in hit){const L=hit[k],c=L[L.length>>1],i0=L[0][0]<=J[0][0],i1=L[L.length-1][0]>=J[J.length-1][0];add(`${nm[k]}’s shadow on Jupiter`,'Shadow crossing',c[0],.86,`A tiny ink-black dot crosses Jupiter’s cloud tops${i0?'':' from about '+tm(L[0][0])}${i1?'':' until about '+tm(L[L.length-1][0])}. It is the shadow of the moon ${nm[k]}.`,'LX200 10-inch, 9 mm, 178×',{al:c[1].altitude,az:c[1].azimuth})}}
+ const en=(e0-new Date(2027,0,14))/864e5;if(en>-9&&en<13){const h=31-en*1.05,t1=S.find(d=>d-a>50*6e4);if(h>=Math.max(15,tr)&&t1&&t1-a<9e6)add('Comet Encke','Comet',t1,.66,`A soft glow, roughly magnitude ${en<-3?'10 or fainter':en<4?'9 to 10':'8 to 9'}, about an hour after sunset. Use a star chart app to find its exact spot.`,'LX200 10-inch, 26 mm, 62×',{al:h,az:240})}
+ return out.filter(x=>x.at)}
 
 /* one night */
 function night(i){const obs=new A.Observer(loc.lat,loc.lon,0),now=new Date,base=new Date(now);if(now.getHours()<6)base.setDate(base.getDate()-1);
@@ -112,24 +147,30 @@ function night(i){const obs=new A.Observer(loc.lat,loc.lon,0),now=new Date,base=
  const dk=T.filter(x=>x.sun<-6),W=dk.filter(x=>x.e),moon=A.Illumination('Moon',new Date((set+rise)/2)).phase_fraction;
  /* clearest stretch */
  let best=null,run=null;for(const x of W){if(x.e.c<=40&&(x.e.p??0)<40){run=run||{a:x.t};run.b=x.t;if(!best||run.b-run.a>best.b-best.a)best={...run}}else run=null}
- const clear=best?(best.b-best.a)/H:0,has=W.length>0,cloud=avg(W,x=>x.e.c),wind=avg(W,x=>x.e.w),st=avg(W.filter(x=>x.e.j!=null),x=>steady(x.e));
+ const clear=best?(best.b-best.a)/H:0,has=W.length>0,cloud=avg(W,x=>x.e.c),wind=avg(W,x=>x.e.w),st=avg(W.filter(x=>x.e.j!=null||x.e.s),x=>steady(x.e));
  const rough=wind!=null&&wind>22,v=!has?'?':clear>=1.4&&!rough?'go':(clear>=.5||cloud<65)?'maybe':'no';
- const N={i,noon,set,rise,from,end,T,W,moon,best,cloud,wind,st,v,has,rain:W.length?Math.max(...W.map(x=>x.e.p??0)):null,temp:avg(W,x=>x.e.t),gap:W.length?Math.min(...W.map(x=>(x.e.t??99)-(x.e.d??0))):null,aod:avg(W,x=>x.e.a)};
- N.picks=[...P,...D].map(o=>score(o,N)).filter(Boolean).sort((a,b)=>b.s-a.s);
+ const N={i,noon,set,rise,from,end,T,W,moon,best,cloud,wind,st,v,has,rain:W.length?Math.max(...W.map(x=>x.e.p??0)):null,temp:avg(W,x=>x.e.t),gap:W.length?Math.min(...W.map(x=>(x.e.t??99)-(x.e.d??0))):null,aod:avg(W,x=>x.e.a),tr:avg(W,x=>x.e.r||null),ec:W.some(x=>x.e.s)};
+ N.picks=[...P,...D].map(o=>score(o,N)).concat(phenom(N.from,N.end,+cfg.trees,obs).map(v=>({...v,q:v.s,t:+v.at,e:at(+v.at),s:v.s*cloudy(at(+v.at))}))).filter(Boolean).sort((a,b)=>b.s-a.s);
  /* keep the list varied: no more than 2 of one deep-sky kind near the top */
- const cnt={},top=[],rest=[];N.picks.forEach(p=>{const k=p.o.k;cnt[k]=(cnt[k]||0)+1;(k!=='sol'&&cnt[k]>2?rest:top).push(p)});N.picks=[...top,...rest];return N}
+ const cnt={},top=[],rest=[];N.picks.forEach(p=>{const k=p.o.k;cnt[k]=(cnt[k]||0)+1;(k!=='sol'&&k!=='ev'&&cnt[k]>2?rest:top).push(p)});N.picks=[...top,...rest];rate(N);return N}
+/* score out of 10: how good the targets are, then cut down by the weather */
+function rate(N){const T=N.T.filter(x=>x.sun<-9),pl=N.picks.filter(p=>p.o.k==='sol'),ds=N.picks.filter(p=>p.o.k!=='sol'&&p.o.k!=='ev').map(p=>p.q).sort((a,b)=>b-a).slice(0,6),ev=Math.max(0,...N.picks.filter(p=>p.o.k==='ev').map(p=>p.q));
+ const moon=T.length?1-avg(T,x=>x.mAlt>0?N.moon:0):1,planets=1-pl.reduce((a,p)=>a*(1-.68*p.q),1),deep=cl((ds.reduce((a,b)=>a+b,0)/6)/.82);
+ let w=null;if(N.has){const q=N.W.map(x=>Math.pow(1-x.e.c/100,1.1)*(x.e.p>40?.35:1)*(x.e.w>22?.75:x.e.w>15?.9:1)*(.82+.18*(steady(x.e)??.5))*(x.e.r?[1,.7,.85,.95,1,1][x.e.r]:1)),n=Math.min(q.length,6);let m=0;for(let i=0;i+n<=q.length;i++)m=Math.max(m,q.slice(i,i+n).reduce((a,b)=>a+b)/n);w=cl(.7*m+.3*q.reduce((a,b)=>a+b)/q.length)}
+ N.parts=[['Weather',w],['Dark sky',moon],['Planets and Moon',planets],['Deep sky',deep]];const sky=cl(.2*moon+.4*planets+.4*deep+.12*ev);N.score=w==null?null:Math.round(10*Math.pow(w,.85)*(.25+.75*sky)*10)/10;N.v=w==null?'?':N.score>=6.5?'go':N.score>=4?'maybe':'no'}
+const cloudy=e=>e?.12+.88*Math.pow(1-e.c/100,1.3):1;
 function score(o,N){let b=null;const sol=o.k==='sol',dbl=o.k==='dbl',dk=+cfg.dark;let mag=o.m;if(sol){mag=A.Illumination(o.n,N.noon).mag}
  if(cfg.scope==='E'&&(o.k==='gal'&&o.m>7||o.k==='pn'&&o.m>8.9))return null;
  if(o.k==='gal'&&dk===0&&o.m>4)return null;
- for(const x of N.T){if(x.sun>(sol?o.sun:dbl?-9:-14))continue;const q=sol?x.eq(o.n):{ra:o.ra,dec:o.de},h=x.hz(q.ra,q.dec),al=h.altitude,min=sol?o.min:20;if(al<min)continue;
-  let s=o.a*(.45+.55*cl((al-min)/(48-min)));if(x.e)s*=.12+.88*Math.pow(1-x.e.c/100,1.3);
+ for(const x of N.T){if(x.sun>(sol?o.sun:dbl?-9:-14))continue;const q=sol?x.eq(o.n):{ra:o.ra,dec:o.de},h=x.hz(q.ra,q.dec),al=h.altitude,min=Math.max(sol?o.min:20,+cfg.trees);if(al<min)continue;
+  let s=o.a*(.45+.55*cl((al-min)/(Math.max(55,min+12)-min)));
   if(sol||dbl){const y=steady(x.e);if(y!=null&&o.n!=='Moon')s*=.75+.25*y}
   else{if(x.mAlt>0){const c=Math.sin(q.dec*R)*Math.sin(x.m.dec*R)+Math.cos(q.dec*R)*Math.cos(x.m.dec*R)*Math.cos((q.ra-x.m.ra)*15*R),sep=Math.acos(cl(c,-1,1))/R,w=o.k==='gal'?.75:o.k==='neb'?.5:o.k==='pn'?.35:.3;s*=1-w*N.moon*(sep<30?1.2:1)}
-   s*=o.k==='gal'?[.2,.65,1][dk]:o.k==='neb'?[.6,.88,1][dk]:o.k==='pn'?[.5,.8,1][dk]:[.7,.9,1][dk];if(x.e?.a>.25)s*=.85}
-  if(!b||s>b.s)b={s,t:x.t,al,az:h.azimuth,e:x.e}}
+   s*=o.k==='gal'?[.2,.65,1][dk]:o.k==='neb'?[.6,.88,1][dk]:o.k==='pn'?[.5,.8,1][dk]:[.7,.9,1][dk];if(x.e?.r)s*=[1,.55,.72,.88,1,1.05][x.e.r];else if(x.e?.a>.25)s*=.85}
+  const q0=s;s*=cloudy(x.e);if(!b||s>b.s)b={s,q:q0,t:x.t,al,az:h.azimuth,e:x.e}}
  if(!b||b.s<.02)return null;b.o=o;b.mag=mag;return b}
 /* eyepiece advice follows the cheat sheet, stepped down when the air is rough */
-function gear(p){const o=p.o,y=steady(p.e),rough=y!=null&&y<.35,calm=y!=null&&y>.7,E={lo:'26 mm, 48×',bar:'26 mm + 2× Barlow, 96×',hi:'9 mm, 139×'},L={lo:'26 mm, 62×',bar:'26 mm + 2× Barlow, 123×',hi:'9 mm, 178×',top:'6.7 mm, 239×'};let e,l,s='L',x='';
+function gear(p){if(p.o.use)return{w:p.o.use,ep:'',alt:'',x:''};const o=p.o,y=steady(p.e),rough=y!=null&&y<.35,calm=y!=null&&y>.7,E={lo:'26 mm, 48×',bar:'26 mm + 2× Barlow, 96×',hi:'9 mm, 139×'},L={lo:'26 mm, 62×',bar:'26 mm + 2× Barlow, 123×',hi:'9 mm, 178×',top:'6.7 mm, 239×'};let e,l,s='L',x='';
  if(o.n==='Moon'){e='26 mm (48×) for the whole Moon, then '+(rough?E.bar:E.hi);l='26 mm (62×), then '+(rough?L.bar:L.hi);s='E'}
  else if(o.n==='Jupiter'||o.n==='Saturn'){e=rough?E.bar:E.hi;l=rough?L.bar:calm?L.top:L.hi;if(o.n==='Jupiter')x='Try the orange filter for more contrast in the cloud bands.'}
  else if(o.n==='Mars'){e=rough?E.bar:E.hi;l=rough?L.bar:calm?L.top:L.hi;x='Screw the orange filter into the eyepiece to bring out dark markings.'}
@@ -152,19 +193,31 @@ function chart(N){const w=Math.max(300,$('chart').clientWidth),n=N.picks.slice(0
  if(N.has){let p=`M${X(a)} 84`,ok=0;N.T.forEach(x=>{if(x.e){p+=`L${X(x.t).toFixed(1)} ${(84-x.e.c*.78).toFixed(1)}`;ok=x.t}});s+=`<path d="${p}L${X(ok).toFixed(1)} 84Z" fill="#8f8c98" opacity=".88"/>`}
  s+=`<path d="M0 84H${w}" stroke="#36353f"/>`;const step=(z-a)/H>7?2:1;let t0=new Date(a);t0.setMinutes(0,0,0);let last=-99;for(let t=+t0+H;t<z;t+=H*step){const x=X(t);if(x<20||x>w-20||x-last<44)continue;last=x;s+=`<text x="${x}" y="100" text-anchor="middle" fill="#b8b3ab" font-size="13">${new Date(t).toLocaleTimeString([],{hour:'numeric'})}</text>`}
  n.forEach((p,i)=>{const y=122+i*34,x=X(p.t),e=x>w*.55;s+=`<path d="M12 ${y}H${w-12}" stroke="#26252d"/><circle cx="${x}" cy="${y}" r="6" fill="#ff6250"/><text x="${x+(e?-12:12)}" y="${y+5}" text-anchor="${e?'end':'start'}" fill="#f3efe6" font-size="15" stroke="#09090d" stroke-width="4" paint-order="stroke">${esc(p.o.n.replace(/ \(.*/,''))}</text>`});return s+'</svg>'}
-function build(){if(!loc)return;$('start').hidden=true;$('app').hidden=false;$('where').textContent=loc.name||'My location';plan=[0,1,2,3,4].map(night);show()}
+function build(){if(!loc)return;$('start').hidden=true;$('app').hidden=false;$('where').textContent=loc.name||'My location';plan=[0,1,2,3,4].map(night);show();const k=loc.key+new Date().toDateString();if(k!==evKey){evKey=k;setTimeout(events,50)}}
 const nm=N=>N.i===0?'Tonight':N.noon.toLocaleDateString([],{weekday:'long'});
 function show(){const N=plan[cur],b=N.best,first=N.picks[0],n=nm(N);
- $('verdict').textContent=N.v==='?'?`${n}: no forecast yet`:N.v==='go'?`${n} looks good`:N.v==='maybe'?`${n} is a maybe`:`${n} looks cloudy`;
+ $('verdict').textContent=N.v==='?'?`${n}: no forecast yet`:`${n} is ${N.score>=8.5?'excellent':N.score>=6.5?'good':N.score>=4?'a maybe':'poor'}`;$('num').className=N.v;$('num').innerHTML=N.score==null?'?':N.score.toFixed(1)+'<small>out of 10</small>';$('parts').innerHTML=N.parts.map(([a,v])=>`<div><span>${a}</span><i><u style="width:${v==null?0:Math.round(v*100)}%"></u></i><span>${v==null?'?':Math.round(v*10)}</span></div>`).join('');
  const st=N.st==null?'':N.st>.7?' The air should be steady enough for high power.':N.st<.35?' The air looks unsteady, so keep to lower power.':'';
  $('why').textContent=N.v==='?'?'Targets are listed by position in the sky only.':(b&&b.b-b.a>=H/2?`Clearest from ${near(b.a)} to ${near(b.b)}.`:`About ${Math.round(N.cloud)}% cloud on average.`)+(N.wind>22?' It will be windy.':'')+st+(first&&N.v!=='no'?` Start with ${first.o.n.replace(/ \(.*/,'')} around ${near(first.t)}.`:'')+(N.i>2?' This far ahead, check again closer to the night.':'');
- $('nights').innerHTML=plan.map((q,i)=>`<button data-i="${i}" aria-pressed="${i===cur}"><b>${i?q.noon.toLocaleDateString([],{weekday:'short'}):'Tonight'}</b><span>${q.v==='?'?'No data':q.v==='go'?'Good':q.v==='maybe'?'Maybe':'Cloudy'}</span><i class="${q.v}"></i></button>`).join('');
+ $('nights').innerHTML=plan.map((q,i)=>`<button data-i="${i}" aria-pressed="${i===cur}"><b>${i?q.noon.toLocaleDateString([],{weekday:'short'}):'Tonight'}</b><span>${q.score==null?'No data':q.score.toFixed(1)}</span><i class="${q.v}"></i></button>`).join('');
  $('chart').innerHTML=chart(N);$('chartnote').textContent=(N.has?'Grey shape: cloud cover, taller is cloudier. ':'')+'Red dots: the best time for each target.';
- const L=all?N.picks:N.picks.slice(0,5);$('picks').innerHTML=L.map(p=>{const g=gear(p);return`<article class="p"><h3>${esc(p.o.n)}</h3><p class="when">Best around ${near(p.t)}</p><p class="small dim">${Math.round(p.al)}° up in the ${dir(p.az)}${p.e?`, ${Math.round(p.e.c)}% cloud`:''}</p>${dial(p)}<dl><dt>Use</dt><dd>${g.w}, ${g.ep}${g.alt?`<br><span class="dim small">${g.alt}</span>`:''}</dd><dt>Look for</dt><dd>${esc(see(p))}</dd>${g.x?`<dt>Tip</dt><dd>${g.x}</dd>`:''}</dl></article>`}).join('')||'<p>Nothing well placed before your finish time. Try staying out later in Settings.</p>';
+ const L=all?N.picks:N.picks.slice(0,5);$('picks').innerHTML=L.map(p=>{const g=gear(p);return`<article class="p"><h3>${esc(p.o.n)}</h3><p class="when">Best around ${near(p.t)}</p><p class="small dim">${p.o.kind?p.o.kind+'. ':''}${p.al==null?'Anywhere in the sky':Math.round(p.al)+'° up in the '+dir(p.az)}${p.e?`, ${Math.round(p.e.c)}% cloud`:''}</p>${p.al==null?'':dial(p)}<dl><dt>Use</dt><dd>${g.w}${g.ep?', '+g.ep:''}${g.alt?`<br><span class="dim small">${g.alt}</span>`:''}</dd><dt>Look for</dt><dd>${esc(see(p))}</dd>${g.x?`<dt>Tip</dt><dd>${g.x}</dd>`:''}</dl></article>`}).join('')||'<p>Nothing clears your treetops before your finish time. Lower the tree setting, or stay out later in Settings.</p>';
  $('more').hidden=N.picks.length<=5;$('more').textContent=all?'Show fewer':`Show all ${N.picks.length} targets`;
- const c=[[N.cloud==null?'No data':Math.round(N.cloud)+'%','average cloud'],[N.st==null?'No data':N.st>.7?'Steady':N.st<.35?'Unsteady':'Average','air steadiness (estimate)'],[N.aod==null?'No data':N.aod<.12?'Clear':N.aod<.3?'Some haze':'Hazy','haze, smoke and dust'],[Math.round(N.moon*100)+'% lit',!N.T.some(x=>x.mAlt>0)?'Moon, below the horizon while you are out':N.moon>.6?'Moon, washes out faint targets':'Moon'],[N.temp==null?'No data':Math.round(N.temp)+'°F'+(N.wind!=null?', '+Math.round(N.wind)+' mph wind':''),'while you are out'],[N.gap==null?'No data':N.gap<4?'Likely':N.gap<8?'Possible':'Unlikely','dew or frost on the lens'],[N.rain==null?'No data':N.rain+'%','highest chance of rain or snow'],[tf(N.set),'sunset; let the LX200 cool outside 30 to 60 minutes']];
- $('cond').innerHTML=c.map(x=>`<div><b>${x[0]}</b>${x[1]}</div>`).join('');$('fresh').textContent=wx?'Forecast updated '+new Date(wx.at).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'})+'.':''}
+ const c=[[N.cloud==null?'No data':Math.round(N.cloud)+'%','average cloud'],[N.st==null?'No data':N.st>.7?'Steady':N.st<.35?'Unsteady':'Average','air steadiness, '+(N.ec?'Environment Canada':'estimated from wind')],N.tr!=null?[['','Very poor','Poor','Average','Good','Excellent'][Math.round(N.tr)]+(N.aod>.3?', smoke or haze':''),'transparency, Environment Canada']:[N.aod==null?'No data':N.aod<.12?'Clear':N.aod<.3?'Some haze':'Hazy','haze, smoke and dust'],[Math.round(N.moon*100)+'% lit',!N.T.some(x=>x.mAlt>0)?'Moon, below the horizon while you are out':N.moon>.6?'Moon, washes out faint targets':'Moon'],[N.temp==null?'No data':Math.round(N.temp)+'°F'+(N.wind!=null?', '+Math.round(N.wind)+' mph wind':''),'while you are out'],[N.gap==null?'No data':N.gap<4?'Likely':N.gap<8?'Possible':'Unlikely','dew or frost on the lens'],[N.rain==null?'No data':N.rain+'%','highest chance of rain or snow'],[tf(N.set),'sunset; let the LX200 cool outside 30 to 60 minutes']];
+ $('cond').innerHTML=c.map(x=>`<div><b>${x[0]}</b>${x[1]}</div>`).join('');$('fresh').textContent=wx?'Forecast updated '+new Date(wx.at).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'})+'. Cloud and wind from '+(wx.us?'the National Weather Service':'Open-Meteo')+(N.ec?', steadiness and transparency from Environment Canada.':'.'):''}
 
+function events(){const now=new Date,DAY=864e5,clp=cl,obs=new A.Observer(loc.lat,loc.lon,0),hor=(b,d)=>{const e=A.Equator(b,d,obs,true,true);return A.Horizon(d,obs,e.ra,e.dec,'normal')},E=[],max=120*DAY,add=(d,n,x,lab)=>{if(d-now>-DAY&&d-now<max)E.push({d,n,x,lab})},sd=d=>d.toLocaleDateString([],{month:'short',day:'numeric'});
+ if(now<new Date(2027,0,5))add(new Date(2027,0,3,21),'Quadrantid meteor shower','Use your eyes, not the telescope. Watch the widest open patch of sky you have, from late evening on January 3 until dawn on January 4. The Moon is only a thin crescent, and the numbers climb after midnight.','Jan 3 to 4');
+ if(now<new Date(2027,0,29))add(new Date(Math.max(now,new Date(2027,0,8))),'Comet Encke','A soft, tail-less glow in the west about an hour after sunset, brightening through January. Try around January 8 to 14 with the LX200 at 62x, while it is still about three fists up. It is brighter from January 23 to 25 but only about two fists up, so trees may hide it.','Jan 8 to 25');
+ let q=now;for(let i=0;i<5;i++){const m=A.SearchMoonPhase(0,q,40);if(!m)break;add(m.date,'New Moon','The darkest nights are the week either side. Save galaxies and nebulae for these.');q=new Date(+m.date+5*DAY)}
+ q=now;for(let i=0;i<5;i++){const m=A.SearchMoonPhase(90,q,40);if(!m)break;add(m.date,'First quarter Moon','The best evenings for craters and mountains, with long shadows along the edge between light and dark. Start at 62x in the LX200, then 178x.');q=new Date(+m.date+5*DAY)}
+ for(const[n,x]of[['Mars','Its best showing until 2029. Use the 6.7 mm in the LX200 with the orange filter to look for the polar cap and dark markings.'],['Jupiter','At its biggest and brightest, and up all night. Watch the four moons change places over an hour or two.'],['Saturn','At its biggest and brightest.'],['Uranus','At its brightest, and up all night.']])try{add(A.SearchRelativeLongitude(n,0,now).date,n+' at its best',x)}catch(e){}
+ try{const e=A.SearchMaxElongation('Venus',now);add(e.time.date,'Venus farthest from the Sun','It looks like a tiny half Moon in the '+e.visibility+' sky.')}catch(e){}
+ const N=[...['Venus','Mars','Jupiter','Saturn'].map(n=>[n,d=>A.Equator(n,d,obs,true,true)]),['the Pleiades',()=>({ra:3.79,dec:24.12})]];
+ for(const[n,f]of N){let best=null;for(let i=0;i<=110;i++){for(const hr of[20,30]){const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i,hr-(hr===30?1:0)),m=A.Equator('Moon',d,obs,true,true);if(hor('Sun',d).altitude>-6||A.Horizon(d,obs,m.ra,m.dec,'normal').altitude<15)continue;const p=f(d),c=Math.sin(m.dec*R)*Math.sin(p.dec*R)+Math.cos(m.dec*R)*Math.cos(p.dec*R)*Math.cos((m.ra-p.ra)*15*R),g=Math.acos(clp(c,-1,1))/R;if(g<5&&(!best||d-best.d<3*DAY&&g<best.g))best={d,g}}if(best&&(now.getTime()+i*DAY-best.d)>3*DAY)break}
+  if(best)add(best.d,'Moon beside '+n,`About ${best.g.toFixed(0)}° apart ${best.d.getHours()<12?'before dawn':'in the evening'}${best.g<1.2?', close enough to share one low-power view.':'. A lovely pair by eye and in the finder.'}`)}
+ const L=E.sort((a,b)=>a.d-b.d).slice(0,8);$('ev').innerHTML=L.map(e=>`<div><time>${e.lab||sd(e.d)}</time><b>${e.n}</b><span>${e.x}</span></div>`).join('')}
+let evKey='';
 /* location */
 const setLoc=(la,lo,name)=>{loc={lat:+la.toFixed(2),lon:+lo.toFixed(2),name};loc.key=loc.lat+','+loc.lon;put('loc',loc);cur=0;load()};
 const locate=quiet=>{if(!navigator.geolocation)return quiet||say('This browser can’t share a location. Search for your town instead.');if(!quiet)say('Finding you…');navigator.geolocation.getCurrentPosition(p=>{const{latitude:a,longitude:b}=p.coords;if(quiet&&loc&&Math.hypot(a-loc.lat,b-loc.lon)<.15)return;say('');setLoc(a,b,'My location')},e=>quiet||say(e.code===1?'Location is turned off for this app. Allow it in your phone’s settings, or search for your town.':'Couldn’t find your location. Try again, or search for your town.'),{maximumAge:6e5,timeout:15000})};
