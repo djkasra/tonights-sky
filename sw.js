@@ -1,5 +1,5 @@
 // Keeps the app opening without a signal. Forecasts always come from the network when there is one.
-const NAME='tonights-sky-2',FILES=['./','index.html','astronomy.js','manifest.webmanifest','icon-192.png','icon-512.png'];
+const NAME='tonights-sky-3',FILES=['./','index.html','astronomy.js','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(NAME).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('tonights-sky-')&&x!==NAME).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;
