@@ -55,6 +55,7 @@ body.red::after{content:"";position:fixed;inset:0;background:#f00;mix-blend-mode
 <dialog id="menu" aria-label="Menu"><div id="sheet"><div class="mh"><h2>Menu</h2><button id="mclose" type="button">Done</button></div>
 <div class="mi"><div><b>Forecast</b><span id="fresh" class="small dim"></span></div><button id="refresh" type="button">Update now</button></div>
 <div class="mi"><div><b>Location</b><span id="mloc" class="small dim"></span></div><button id="move" type="button">Change</button></div>
+<div class="mi"><div><b>Align my telescope</b><span class="small dim">Steps, and tonight’s best stars</span></div><button data-align type="button">Open</button></div>
 <label>Telescope I’m taking out<select id="scope"><option value="both">Suggest the better one</option><option value="E">ETX-90 only</option><option value="L">LX200 10-inch only</option></select></label>
  <label>My sky time<select id="time"><option value="range">From a start time to an end time</option><option value="24">All 24 hours</option></select></label><div id="span"><label>Start<input id="t0" type="time" required></label><label>End<input id="t1" type="time" required></label></div><p id="spann" class="small dim"></p>
  <label>How dark is my sky?<select id="dark"><option value="0">City, very few stars</option><option value="1">Suburb, main constellations visible</option><option value="2">Country, Milky Way visible</option></select></label></div></dialog>
@@ -76,6 +77,7 @@ body.red::after{content:"";position:fixed;inset:0;background:#f00;mix-blend-mode
 <script src="astronomy.js"></script>
 <script src="facts.js"></script>
 <script src="codes.js"></script>
+<script src="align.js"></script>
 <script src="view.js"></script>
 <script src="events.js"></script>
 <script src="guide.js"></script>
@@ -278,6 +280,7 @@ $('gps').onclick=()=>{put('gps',true);locate()};const menu=$('menu'),openMenu=()
 $('back').onclick=()=>{say('');$('hits').innerHTML='';build()};
 $('town').onsubmit=async e=>{e.preventDefault();const v=$('q').value.trim();if(!v)return;say('Searching…');try{const r=(await json('https://geocoding-api.open-meteo.com/v1/search?count=5&name='+encodeURIComponent(v))).results||[];say(r.length?'':'No town found. Try the town name alone, without the state.');$('hits').innerHTML='';r.forEach(x=>{const b=document.createElement('button');b.textContent=[x.name,x.admin1,x.country_code].filter(Boolean).join(', ');b.onclick=()=>{put('gps',false);setLoc(x.latitude,x.longitude,x.name)};$('hits').append(b)})}catch(x){say('Couldn’t search just now. Check your signal and try again.')}};
 $('go3').onclick=()=>sky3();
+document.addEventListener('click',e=>{if(e.target.closest('[data-align]')){menu.close();Align.open({lat:loc?.lat,lon:loc?.lon,trees:+cfg.trees,scope:cfg.scope})}});
 $('nights').onclick=e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.i;all=false;show();$('nights').children[cur].focus({preventScroll:true})}};
 const red=v=>{document.body.classList.toggle('red',v);$('red').setAttribute('aria-pressed',v);put('red',v)};$('red').onclick=()=>red(!document.body.classList.contains('red'));red(get('red',false));
 if(loc){load();if(get('gps'))locate(true)}else ask();
