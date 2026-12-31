@@ -149,7 +149,7 @@ function choose(p){chosen=p;const o=p.o,near={'Shadow crossing':'Jupiter','Close
 function moment(){if(!kit3)return;kit3.place();kit3.placeSky();$('tn').textContent=play?md(t):tf(t);$('hour').value=(t-night.a)/(night.z-night.a)*1000;
  const p=chosen;$('name').textContent=p.o.n;$('tele').hidden=!p.t;let h=null;if(pick2)h=pick2.ds?A.Horizon(t,obs,pick2.ds.ra,pick2.ds.de,'normal'):p.al==null?null:{altitude:p.al,azimuth:p.az};else h=hor(sel,t);
  $('pos').textContent=!p.t?'Not visible this night':(h?`${tf(t)}: ${h.altitude<0?'below the horizon':Math.round(h.altitude)+'° up, '+dir(h.azimuth)+(h.altitude<trees?', behind your trees':'')}. `:'')+`Best around ${tf(new Date(Math.round(p.t/9e5)*9e5))}`}
-function clock(){$('t0').textContent='Sunset '+tf(night.a);$('t1').textContent='Sunrise '+tf(night.z)}
+function clock(){$('t0').textContent=tf(night.a);$('t1').textContent=tf(night.z)}
 /* live camera with the sky laid over it */
 let ar=false,arBusy=false,live=false,nudge=0,lastNow=0;
 const mix=()=>{const v=$('op').value/100;if(kit3)kit3.canvas.style.opacity=ar?v:1};$('op').oninput=mix;
