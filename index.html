@@ -78,6 +78,7 @@ body.red::after{content:"";position:fixed;inset:0;background:#f00;mix-blend-mode
 <script src="facts.js"></script>
 <script src="codes.js"></script>
 <script src="align.js"></script>
+<script src="cal.js"></script>
 <script src="view.js"></script>
 <script src="events.js"></script>
 <script src="guide.js"></script>
@@ -269,8 +270,8 @@ function events(){const now=new Date,DAY=864e5,clp=cl,obs=new A.Observer(loc.lat
  const N=[...['Venus','Mars','Jupiter','Saturn'].map(n=>[n,d=>A.Equator(n,d,obs,true,true)]),['the Pleiades',()=>({ra:3.79,dec:24.12})]];
  for(const[n,f]of N){let best=null;for(let i=0;i<=110;i++){for(const hr of[20,30]){const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i,hr-(hr===30?1:0)),m=A.Equator('Moon',d,obs,true,true);if(hor('Sun',d).altitude>-6||A.Horizon(d,obs,m.ra,m.dec,'normal').altitude<15)continue;const p=f(d),c=Math.sin(m.dec*R)*Math.sin(p.dec*R)+Math.cos(m.dec*R)*Math.cos(p.dec*R)*Math.cos((m.ra-p.ra)*15*R),g=Math.acos(clp(c,-1,1))/R;if(g<5&&(!best||d-best.d<3*DAY&&g<best.g))best={d,g}}if(best&&(now.getTime()+i*DAY-best.d)>3*DAY)break}
   if(best)add(best.d,'Moon beside '+n,`About ${best.g.toFixed(0)}° apart ${best.d.getHours()<12?'before dawn':'in the evening'}${best.g<1.2?', close enough to share one low-power view.':'. A lovely pair by eye and in the finder.'}`)}
- const L=E.sort((a,b)=>a.d-b.d).slice(0,12);$('ev').innerHTML=L.map((e,i)=>{let b=null;try{b=EventInfo.brief(e)}catch(x){}return`<div${b?' class="evb"':''}>${b?`<img src="${b.img}" alt="" loading="lazy" width="72" height="72">`:''}<section><time>${e.lab||sd(e.d)}</time>${b?` <i class="tag">${b.tag}</i>`:''}<b>${b?`<button type="button" data-i="${i}">${e.n}</button>`:e.n}</b><span>${e.x}</span>${b?'<em>Read more ›</em>':''}</section></div>`}).join('');
- $('ev').querySelectorAll('img').forEach(m=>m.onerror=()=>m.style.visibility='hidden');$('ev').onclick=x=>{const b=x.target.closest('button');if(b)EventInfo.open(L[b.dataset.i],loc)}}
+ const L=E.sort((a,b)=>a.d-b.d).slice(0,12);$('ev').innerHTML=L.map((e,i)=>{let b=null;try{b=EventInfo.brief(e)}catch(x){}return`<div${b?' class="evb"':''}>${b?`<img src="${b.img}" alt="" loading="lazy" width="72" height="72">`:''}<section><time>${e.lab||sd(e.d)}</time>${b?` <i class="tag">${b.tag}</i>`:''}<b>${b?`<button type="button" data-i="${i}">${e.n}</button>`:e.n}</b><span>${e.x}</span>${b?'<em>Read more ›</em>':''}<button type="button" class="cal" data-c="${i}" aria-label="Add ${e.n} to calendar">${Cal.icon}</button></section></div>`}).join('');
+ $('ev').querySelectorAll('img').forEach(m=>m.onerror=()=>m.style.visibility='hidden');$('ev').onclick=x=>{const b=x.target.closest('button');if(b?.dataset.c)Cal.add(L[b.dataset.c],loc,+cfg.trees);else if(b)EventInfo.open(L[b.dataset.i],loc,+cfg.trees)}}
 let evKey='';
 /* location */
 const setLoc=(la,lo,name)=>{loc={lat:+la.toFixed(2),lon:+lo.toFixed(2),name};loc.key=loc.lat+','+loc.lon;put('loc',loc);cur=0;load()};
