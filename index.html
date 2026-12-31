@@ -86,6 +86,8 @@ body.red::after{content:"";position:fixed;inset:0;background:#f00;mix-blend-mode
 <script src="guide.js"></script>
 <script src="aim.js"></script>
 <script src="sky3d.js"></script>
+<script src="skycat.js"></script>
+<script src="find.js"></script>
 <script>
 {
 const A=Astronomy,$=i=>document.getElementById(i),R=Math.PI/180,H=36e5;
@@ -129,7 +131,7 @@ const D=[['Orion Nebula (M42)',5.588,-5.39,'neb',4,1,60,'A glowing cloud with a 
 ['Sigma Orionis',5.646,-2.6,'dbl',3.8,.6,.7,'Not one star but four or five in a small group, just below Orion’s belt.'],
 ['Algieba',10.333,19.84,'dbl',2,.6,.08,'Two golden stars almost touching, in the mane of Leo.']].map(([n,ra,de,k,m,a,s,t])=>({n,ra,de,k,m,a,s,t}));
 const P=[['Moon',.95,8,-3],['Venus',.6,8,-4],['Mars',.8,15,-6],['Jupiter',1,14,-6],['Saturn',1,14,-6],['Mercury',.4,6,-5],['Uranus',.4,25,-12],['Neptune',.3,25,-12]].map(([n,a,min,sun])=>({n,a,min,sun,k:'sol'}));
-const SUN={n:'Sun',k:'sun',a:.68,min:15,t:'Dark sunspots on a plain white disc. Some days there are several, some days none.'};
+window.DEEP=D;const SUN={n:'Sun',k:'sun',a:.68,min:15,t:'Dark sunspots on a plain white disc. Some days there are several, some days none.'};
 let loc=get('loc'),wx=get('wx'),cfg={scope:'both',time:'range',t0:'05:30',t1:'23:00',dark:'1',trees:'30',...get('cfg',{})},plan=[],cur=0,all=false;
 delete cfg.late;
 /* the hours of each day to look at: a chosen span, or all 24 from 6 AM to 6 AM */

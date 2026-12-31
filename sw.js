@@ -1,5 +1,5 @@
 // Keeps the app opening without a signal. Forecasts always come from the network when there is one.
-const NAME='tonights-sky-18',FILES=['./','index.html','astronomy.js','view.js','facts.js','sky3d.js','aim.js','guide.js','events.js','codes.js','align.js','cal.js','page.js','level.js','manifest.webmanifest','icon-192.png','icon-512.png'];
+const NAME='tonights-sky-19',FILES=['./','index.html','astronomy.js','view.js','facts.js','sky3d.js','aim.js','guide.js','events.js','codes.js','align.js','cal.js','page.js','level.js','skycat.js','find.js','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(NAME).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('tonights-sky-')&&x!==NAME).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 /* the 3D library never changes, so keep one copy after its first use */
